@@ -17,6 +17,39 @@ import { WecoButton } from "@/components/ui/WecoButton";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 
+interface InputFieldProps {
+  icon: React.ComponentProps<typeof Feather>["name"];
+  placeholder: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  keyboardType?: any;
+  autoCapitalize?: any;
+  secureTextEntry?: boolean;
+  textMuted: string;
+  text: string;
+  backgroundSecondary: string;
+  border: string;
+}
+
+function InputField({ icon, placeholder, value, onChangeText, keyboardType, autoCapitalize, secureTextEntry, textMuted, text, backgroundSecondary, border }: InputFieldProps) {
+  return (
+    <View style={[styles.inputContainer, { backgroundColor: backgroundSecondary, borderColor: border }]}>
+      <Feather name={icon} size={18} color={textMuted} style={styles.inputIcon} />
+      <TextInput
+        style={[styles.input, { color: text }]}
+        placeholder={placeholder}
+        placeholderTextColor={textMuted}
+        value={value}
+        onChangeText={onChangeText}
+        keyboardType={keyboardType ?? "default"}
+        autoCapitalize={autoCapitalize ?? "sentences"}
+        secureTextEntry={secureTextEntry ?? false}
+        autoCorrect={false}
+      />
+    </View>
+  );
+}
+
 export default function RegisterScreen() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -47,22 +80,7 @@ export default function RegisterScreen() {
     }
   };
 
-  const InputField = ({ icon, placeholder, value, onChangeText, keyboardType, autoCapitalize, secureTextEntry }: any) => (
-    <View style={[styles.inputContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
-      <Feather name={icon} size={18} color={theme.textMuted} style={styles.inputIcon} />
-      <TextInput
-        style={[styles.input, { color: theme.text }]}
-        placeholder={placeholder}
-        placeholderTextColor={theme.textMuted}
-        value={value}
-        onChangeText={onChangeText}
-        keyboardType={keyboardType ?? "default"}
-        autoCapitalize={autoCapitalize ?? "sentences"}
-        secureTextEntry={secureTextEntry ?? false}
-        autoCorrect={false}
-      />
-    </View>
-  );
+  const inputProps = { textMuted: theme.textMuted, text: theme.text, backgroundSecondary: theme.backgroundSecondary, border: theme.border };
 
   return (
     <KeyboardAvoidingView
@@ -95,27 +113,27 @@ export default function RegisterScreen() {
 
           <View style={styles.inputGroup}>
             <Text style={[styles.label, { color: theme.textSecondary }]}>Fulde navn *</Text>
-            <InputField icon="user" placeholder="Dit navn" value={name} onChangeText={setName} />
+            <InputField {...inputProps} icon="user" placeholder="Dit navn" value={name} onChangeText={setName} />
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={[styles.label, { color: theme.textSecondary }]}>E-mail *</Text>
-            <InputField icon="mail" placeholder="din@email.dk" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+            <InputField {...inputProps} icon="mail" placeholder="din@email.dk" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={[styles.label, { color: theme.textSecondary }]}>Adgangskode *</Text>
-            <InputField icon="lock" placeholder="Mindst 6 tegn" value={password} onChangeText={setPassword} secureTextEntry={true} />
+            <InputField {...inputProps} icon="lock" placeholder="Mindst 6 tegn" value={password} onChangeText={setPassword} secureTextEntry={true} />
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={[styles.label, { color: theme.textSecondary }]}>Telefon</Text>
-            <InputField icon="phone" placeholder="+45 12 34 56 78" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoCapitalize="none" />
+            <InputField {...inputProps} icon="phone" placeholder="+45 12 34 56 78" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoCapitalize="none" />
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={[styles.label, { color: theme.textSecondary }]}>Virksomhed</Text>
-            <InputField icon="briefcase" placeholder="Din virksomhed" value={company} onChangeText={setCompany} />
+            <InputField {...inputProps} icon="briefcase" placeholder="Din virksomhed" value={company} onChangeText={setCompany} />
           </View>
 
           <WecoButton
