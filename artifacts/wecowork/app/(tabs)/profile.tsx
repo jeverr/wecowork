@@ -304,7 +304,6 @@ export default function ProfileScreen() {
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Mere</Text>
         <View style={styles.menuList}>
           <MenuRow icon="building" label="Virksomheder" onPress={() => router.push("/companies")} />
-          <MenuRow icon="plus-circle" label="Opret ny virksomhed" onPress={() => { setNewCompanyName(""); setNewCompanyIndustry(""); setNewCompanyDesc(""); setShowAddCompany(true); }} />
           <MenuRow icon="calendar" label="Mine bookinger" onPress={() => router.push("/(tabs)/booking")} />
           <MenuRow icon="file-text" label="Dokumenter" onPress={() => router.push("/documents")} />
         </View>
