@@ -22,7 +22,11 @@ function getISOWeekBounds(date: Date = new Date()): { weekStart: Date; weekEnd: 
 }
 
 function toDateString(d: Date): string {
-  return d.toISOString().split("T")[0];
+  // Use UTC year/month/day to avoid local timezone shifting the date boundary
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 function formatWeekLabel(weekStart: string, weekEnd: string): string {
@@ -137,25 +141,14 @@ router.post("/request", authenticate, async (req: AuthRequest, res) => {
     amount: parseFloat(p.totalAmount),
   }));
 
-  let payment;
-  if (existing) {
-    // Update existing record (e.g. re-submission after a future "rejected" status)
-    const [updated] = await db.update(weeklyPaymentsTable)
-      .set({ status: "pending", totalAmount: String(totalAmount), itemsSnapshot, requestedAt: new Date() })
-      .where(eq(weeklyPaymentsTable.id, existing.id))
-      .returning();
-    payment = updated;
-  } else {
-    const [created] = await db.insert(weeklyPaymentsTable).values({
-      userId: req.userId!,
-      weekStart: weekStartStr,
-      weekEnd: weekEndStr,
-      totalAmount: String(totalAmount),
-      itemsSnapshot,
-      status: "pending",
-    }).returning();
-    payment = created;
-  }
+  const [payment] = await db.insert(weeklyPaymentsTable).values({
+    userId: req.userId!,
+    weekStart: weekStartStr,
+    weekEnd: weekEndStr,
+    totalAmount: String(totalAmount),
+    itemsSnapshot,
+    status: "pending",
+  }).returning();
 
   res.status(201).json(mapPayment(payment));
 });
@@ -217,7 +210,12 @@ router.patch("/:id/approve", authenticate, async (req: AuthRequest, res) => {
     return;
   }
 
-  const id = parseInt(req.params.id);
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id) || id <= 0) {
+    res.status(400).json({ error: "Bad Request", message: "Ugyldigt betalings-id" });
+    return;
+  }
+
   const payments = await db.select().from(weeklyPaymentsTable).where(eq(weeklyPaymentsTable.id, id)).limit(1);
   if (payments.length === 0) {
     res.status(404).json({ error: "Not Found" });
