@@ -94,3 +94,24 @@ Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHea
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+
+### `artifacts/wecowork` (`@workspace/wecowork`)
+
+Expo React Native app — "Wecowork" Danish coworking space mobile app for iOS, Android & web.
+
+**Tech stack:** Expo SDK 54, expo-router v6, React Query, AsyncStorage, Inter fonts, expo-haptics, expo-blur.
+
+**Features implemented:**
+- Auth: Login & register screens in Danish, JWT-based auth with AsyncStorage persistence
+- Tab navigation: 5 tabs (Hjem, Trustbar, Booking, Feed, Profil) with BlurView background on iOS
+- Home: Dashboard with quick access tiles, pinned announcements, upcoming events
+- Trustbar: Product catalog by category, cart with quantity controls, checkout with Alert confirmation
+- Booking: Date picker, room cards (meeting + podcast), booking modal with time selection, "Mine bookinger" tab
+- Feed: Post list with author avatars, create post modal, post detail with comments
+- Profile: User info display/edit, purchase history stats, logout
+- Auxiliary screens: Events (with RSVP toggle), Companies, Documents (with in-app reader)
+
+**API integration:** All API calls use relative `/api` path on web, `EXPO_PUBLIC_DOMAIN/api` on native.
+**Language:** Danish UI throughout.
+**Colors:** Primary #1A2744 (navy), accent #4A90D9, light mode + dark mode support.
+**DB seed credentials:** admin@wecowork.dk/admin123, sofie@example.com/test123, lars@example.com/test123

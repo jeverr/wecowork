@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "Wecowork"
+version = "1.0.0"
+id = "artifacts/wecowork"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+localPort = 23178
+name = "expo"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/wecowork run dev"
+
+[services.env]
+PORT = "23178"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/wecowork", "run", "build"]
+run = ["pnpm", "--filter", "@workspace/wecowork", "run", "serve"]

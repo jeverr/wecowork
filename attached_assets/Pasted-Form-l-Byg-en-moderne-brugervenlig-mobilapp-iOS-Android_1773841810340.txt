@@ -1,0 +1,274 @@
+Formål:
+Byg en moderne, brugervenlig mobilapp (iOS + Android) til kontorfællesskabet Wecowork. Appen skal fungere som en samlet platform for daglig drift, kommunikation og services.
+
+🧭 1. Overordnet struktur
+
+Appen skal have en bund-navigation (tab bar) med følgende sektioner:
+
+Hjem
+
+Trustbar
+
+Booking
+
+Kommunikation
+
+Profil
+
+🏠 2. Hjem (Dashboard / Forside)
+
+Startskærm med:
+
+Hurtig adgang til:
+
+Trustbar
+
+Mødelokale booking
+
+Intern kommunikation
+
+Virksomheder
+
+Podcast booking
+
+Notifikationer (seneste aktivitet)
+
+Pinned opslag (vigtige beskeder øverst)
+
+Event oversigt
+
+Dokumenter (WiFi, husregler)
+
+👤 3. Profil
+
+Brugerprofil med:
+
+Navn
+
+Mail
+
+Telefonnummer
+
+Virksomhed
+
+Backend ID (unik nøgle)
+
+Betalingsmetoder:
+
+Kreditkort
+
+MobilePay (hvis muligt)
+
+🛒 4. Trustbar (køb af varer)
+Brugerfunktioner:
+
+Liste over varer
+
+Produktvisning:
+
+Billede
+
+Pris
+
+Antal
+
+“Køb” / tilføj til kurv
+
+Betaling direkte i app:
+
+Kort
+
+MobilePay (valgfrit)
+
+Kvittering efter køb
+
+Historik over køb
+
+Månedlig forbrugsoversigt
+
+Admin funktioner:
+
+Tilføje / fjerne varer
+
+Ændre priser
+
+Lagerstyring
+
+Salgsstatistik
+
+📅 5. Mødelokale booking
+Brugerfunktioner:
+
+Kalender (dag / uge / måned)
+
+Se alle bookinger
+
+Se hvem der har booket
+
+Opret booking:
+
+Vælg lokale
+
+Dato + tidspunkt
+
+Titel/formål
+
+Redigere / slette booking
+
+Notifikation før møde
+
+Oversigt:
+
+Liste over mødelokaler
+
+Admin:
+
+Oprette lokaler
+
+Begrænse bookingtid
+
+Statistik på brug
+
+🎙️ 6. Podcastrum booking (betalt)
+Funktioner:
+
+Kalender med ledige tider
+
+Booking med:
+
+Dato
+
+Tid
+
+Varighed (timebaseret)
+
+Pris vises før booking
+
+Automatisk betaling via brugerens kort
+
+Kvittering i app
+
+Inkluderet:
+
+Mikrofoner
+
+Headsets
+
+Mixer/interface
+
+Kamera + lys
+
+Bruger:
+
+Se egne bookinger
+
+Redigere / annullere (inden frist)
+
+Admin:
+
+Fastlæg timepris
+
+Se omsætning
+
+Se bookinghistorik
+
+Blokere tider
+
+💬 7. Intern kommunikation
+Opslagstavle:
+
+Feed med opslag fra alle brugere
+
+Opret opslag:
+
+Titel
+
+Tekst
+
+Billede
+
+Dato + bruger
+
+Kommentarer:
+
+Trådstruktur
+
+Kommentarer på opslag
+
+Admin:
+
+Pin opslag (vises også på forsiden)
+
+Redigere / slette opslag
+
+Markere som vigtigt
+
+🔔 8. Notifikationer
+
+Push notifikationer ved:
+
+Nye opslag
+
+Kommentarer
+
+Mødepåmindelser
+
+Trustbar køb
+
+Events
+
+🎉 9. Events
+
+Liste over arrangementer
+
+Tilmelding til events
+
+📄 10. Dokumenter
+
+WiFi-koder
+
+Husregler
+
+Andre fælles dokumenter
+
+🏢 11. Virksomheder
+
+Oversigt over virksomheder i fællesskabet
+
+Profilvisning pr. virksomhed
+
+🎨 Design & UX krav
+
+Moderne, minimalistisk design
+
+Let navigation (max 2-3 klik til funktioner)
+
+Mobil-first design
+
+Farver inspireret af coworking / nordisk stil
+
+Hurtig performance
+
+🔐 Tekniske krav
+
+Login system (email + password)
+
+Rollebaseret adgang:
+
+Bruger
+
+Admin
+
+Database til:
+
+Brugere
+
+Bookinger
+
+Produkter
+
+Opslag
+
+Betalingsintegration (Stripe eller lign.)
+
+Push notifications

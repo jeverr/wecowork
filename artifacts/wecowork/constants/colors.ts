@@ -1,0 +1,46 @@
+const primary = "#1A2744";
+const accent = "#4A90D9";
+const accentLight = "#E8F1FB";
+
+export default {
+  light: {
+    text: "#0D1117",
+    textSecondary: "#6B7280",
+    textMuted: "#9CA3AF",
+    background: "#F8F9FC",
+    backgroundSecondary: "#FFFFFF",
+    backgroundCard: "#FFFFFF",
+    tint: primary,
+    accent,
+    accentLight,
+    border: "#E5E7EB",
+    borderLight: "#F3F4F6",
+    tabIconDefault: "#9CA3AF",
+    tabIconSelected: primary,
+    success: "#10B981",
+    warning: "#F59E0B",
+    error: "#EF4444",
+    primary,
+    primaryLight: "#2A3D6A",
+  },
+  dark: {
+    text: "#F9FAFB",
+    textSecondary: "#9CA3AF",
+    textMuted: "#6B7280",
+    background: "#0D1117",
+    backgroundSecondary: "#161B22",
+    backgroundCard: "#1C2333",
+    tint: accent,
+    accent,
+    accentLight: "#1A2744",
+    border: "#30363D",
+    borderLight: "#21262D",
+    tabIconDefault: "#6B7280",
+    tabIconSelected: accent,
+    success: "#10B981",
+    warning: "#F59E0B",
+    error: "#EF4444",
+    primary,
+    primaryLight: "#2A3D6A",
+  },
+};

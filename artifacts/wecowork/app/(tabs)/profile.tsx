@@ -1,0 +1,317 @@
+import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
+import React, { useState } from "react";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useColorScheme,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQuery } from "@tanstack/react-query";
+import Colors from "@/constants/colors";
+import { useAuth } from "@/context/AuthContext";
+import { apiFetch } from "@/lib/api";
+import { WecoButton } from "@/components/ui/WecoButton";
+
+export default function ProfileScreen() {
+  const colorScheme = useColorScheme();
+  const theme = Colors[colorScheme ?? "light"];
+  const insets = useSafeAreaInsets();
+  const isWeb = Platform.OS === "web";
+  const topPad = isWeb ? 67 : insets.top;
+  const bottomPad = isWeb ? 34 : insets.bottom;
+  const { user, logout, updateUser } = useAuth();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(user?.name ?? "");
+  const [phone, setPhone] = useState(user?.phone ?? "");
+  const [company, setCompany] = useState(user?.company ?? "");
+  const [saving, setSaving] = useState(false);
+
+  const { data: purchases = [], refetch: refetchPurchases } = useQuery({
+    queryKey: ["purchases"],
+    queryFn: () => apiFetch("/purchases"),
+  });
+
+  const initials = user?.name?.split(" ").map(n => n[0]).slice(0, 2).join("").toUpperCase() ?? "?";
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await apiFetch(`/users/${user?.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name, phone, company }),
+      });
+      updateUser({ name, phone, company });
+      setEditing(false);
+    } catch (e: any) {
+      Alert.alert("Fejl", e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const totalSpent = purchases.reduce((sum: number, p: any) => sum + (p.totalAmount ?? 0), 0);
+  const thisMonth = new Date().getMonth();
+  const monthlySpent = purchases
+    .filter((p: any) => new Date(p.createdAt).getMonth() === thisMonth)
+    .reduce((sum: number, p: any) => sum + (p.totalAmount ?? 0), 0);
+
+  const InfoRow = ({ icon, label, value }: { icon: any; label: string; value: string }) => (
+    <View style={[styles.infoRow, { borderBottomColor: theme.borderLight }]}>
+      <View style={[styles.infoIcon, { backgroundColor: theme.accentLight }]}>
+        <Feather name={icon} size={16} color={theme.accent} />
+      </View>
+      <View style={styles.infoContent}>
+        <Text style={[styles.infoLabel, { color: theme.textMuted }]}>{label}</Text>
+        <Text style={[styles.infoValue, { color: theme.text }]}>{value || "–"}</Text>
+      </View>
+    </View>
+  );
+
+  const MenuRow = ({ icon, label, onPress, danger }: { icon: any; label: string; onPress: () => void; danger?: boolean }) => (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.menuRow,
+        { backgroundColor: theme.backgroundCard, borderColor: theme.border, opacity: pressed ? 0.8 : 1 },
+      ]}
+    >
+      <Feather name={icon} size={18} color={danger ? "#EF4444" : theme.textSecondary} />
+      <Text style={[styles.menuLabel, { color: danger ? "#EF4444" : theme.text }]}>{label}</Text>
+      {!danger && <Feather name="chevron-right" size={16} color={theme.textMuted} />}
+    </Pressable>
+  );
+
+  return (
+    <ScrollView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      contentContainerStyle={{ paddingBottom: bottomPad + 100 }}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={refetchPurchases} tintColor={theme.accent} />}
+    >
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: theme.primary }]}>
+        <View style={styles.avatarLarge}>
+          <Text style={styles.avatarLargeText}>{initials}</Text>
+        </View>
+        <Text style={styles.headerName}>{user?.name}</Text>
+        <View style={[styles.roleBadge, { backgroundColor: user?.role === "admin" ? "#F59E0B20" : "rgba(255,255,255,0.15)" }]}>
+          <Text style={[styles.roleText, { color: user?.role === "admin" ? "#F59E0B" : "rgba(255,255,255,0.9)" }]}>
+            {user?.role === "admin" ? "Administrator" : "Lejer"}
+          </Text>
+        </View>
+        {user?.backendId && (
+          <Text style={styles.backendId}>ID: {user.backendId}</Text>
+        )}
+      </View>
+
+      {/* Stats */}
+      <View style={styles.statsRow}>
+        <View style={[styles.statBox, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+          <Text style={[styles.statNum, { color: theme.text }]}>{monthlySpent.toFixed(0)}</Text>
+          <Text style={[styles.statLabel, { color: theme.textMuted }]}>kr. denne måned</Text>
+        </View>
+        <View style={[styles.statBox, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+          <Text style={[styles.statNum, { color: theme.text }]}>{purchases.length}</Text>
+          <Text style={[styles.statLabel, { color: theme.textMuted }]}>køb i alt</Text>
+        </View>
+        <View style={[styles.statBox, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+          <Text style={[styles.statNum, { color: theme.text }]}>{totalSpent.toFixed(0)}</Text>
+          <Text style={[styles.statLabel, { color: theme.textMuted }]}>kr. i alt</Text>
+        </View>
+      </View>
+
+      <View style={styles.content}>
+        {/* Profile info */}
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Profil</Text>
+          <Pressable onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setEditing(!editing);
+            if (!editing) {
+              setName(user?.name ?? "");
+              setPhone(user?.phone ?? "");
+              setCompany(user?.company ?? "");
+            }
+          }}>
+            <Feather name={editing ? "x" : "edit-2"} size={18} color={theme.accent} />
+          </Pressable>
+        </View>
+
+        <View style={[styles.card, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+          {editing ? (
+            <View style={styles.editForm}>
+              <View style={styles.editField}>
+                <Text style={[styles.editLabel, { color: theme.textMuted }]}>Navn</Text>
+                <TextInput
+                  style={[styles.editInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+                  value={name}
+                  onChangeText={setName}
+                />
+              </View>
+              <View style={styles.editField}>
+                <Text style={[styles.editLabel, { color: theme.textMuted }]}>Telefon</Text>
+                <TextInput
+                  style={[styles.editInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+                  value={phone}
+                  onChangeText={setPhone}
+                  keyboardType="phone-pad"
+                />
+              </View>
+              <View style={styles.editField}>
+                <Text style={[styles.editLabel, { color: theme.textMuted }]}>Virksomhed</Text>
+                <TextInput
+                  style={[styles.editInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+                  value={company}
+                  onChangeText={setCompany}
+                />
+              </View>
+              <WecoButton title="Gem ændringer" onPress={handleSave} loading={saving} fullWidth />
+            </View>
+          ) : (
+            <>
+              <InfoRow icon="user" label="Navn" value={user?.name ?? ""} />
+              <InfoRow icon="mail" label="E-mail" value={user?.email ?? ""} />
+              <InfoRow icon="phone" label="Telefon" value={user?.phone ?? ""} />
+              <InfoRow icon="briefcase" label="Virksomhed" value={user?.company ?? ""} />
+            </>
+          )}
+        </View>
+
+        {/* Recent purchases */}
+        {purchases.length > 0 && (
+          <>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Seneste køb</Text>
+            <View style={[styles.card, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+              {purchases.slice(0, 3).map((p: any) => (
+                <View key={p.id} style={[styles.purchaseRow, { borderBottomColor: theme.borderLight }]}>
+                  <View>
+                    <Text style={[styles.purchaseItems, { color: theme.text }]}>
+                      {p.items.map((i: any) => `${i.productName} x${i.quantity}`).join(", ")}
+                    </Text>
+                    <Text style={[styles.purchaseDate, { color: theme.textMuted }]}>
+                      {new Date(p.createdAt).toLocaleDateString("da-DK")}
+                    </Text>
+                  </View>
+                  <Text style={[styles.purchaseAmount, { color: theme.accent }]}>
+                    {Number(p.totalAmount).toFixed(2)} kr.
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+
+        {/* Menu */}
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>Mere</Text>
+        <View style={styles.menuList}>
+          <MenuRow icon="building" label="Virksomheder" onPress={() => router.push("/companies")} />
+          <MenuRow icon="calendar" label="Mine bookinger" onPress={() => router.push("/(tabs)/booking")} />
+          <MenuRow icon="file-text" label="Dokumenter" onPress={() => router.push("/documents")} />
+        </View>
+
+        <WecoButton
+          title="Log ud"
+          onPress={() => {
+            Alert.alert("Log ud", "Er du sikker på at du vil logge ud?", [
+              { text: "Annuller", style: "cancel" },
+              { text: "Log ud", style: "destructive", onPress: logout },
+            ]);
+          }}
+          variant="ghost"
+          fullWidth
+          style={{ marginTop: 8 }}
+          textStyle={{ color: "#EF4444" }}
+        />
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: {
+    paddingHorizontal: 24,
+    paddingBottom: 32,
+    alignItems: "center",
+    gap: 8,
+  },
+  avatarLarge: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+    borderWidth: 3,
+    borderColor: "rgba(255,255,255,0.4)",
+  },
+  avatarLargeText: { color: "#FFFFFF", fontSize: 30, fontFamily: "Inter_700Bold" },
+  headerName: { color: "#FFFFFF", fontSize: 22, fontFamily: "Inter_700Bold" },
+  roleBadge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 },
+  roleText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  backendId: { fontSize: 12, color: "rgba(255,255,255,0.5)", fontFamily: "Inter_400Regular" },
+  statsRow: { flexDirection: "row", gap: 10, paddingHorizontal: 20, marginTop: -18 },
+  statBox: {
+    flex: 1,
+    borderRadius: 14,
+    padding: 14,
+    alignItems: "center",
+    borderWidth: 1,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  statNum: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  statLabel: { fontSize: 11, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 2 },
+  content: { paddingHorizontal: 20, paddingTop: 24, gap: 16 },
+  sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  sectionTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  card: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderBottomWidth: 1,
+  },
+  infoIcon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  infoContent: { flex: 1 },
+  infoLabel: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  infoValue: { fontSize: 15, fontFamily: "Inter_500Medium", marginTop: 1 },
+  editForm: { padding: 16, gap: 12 },
+  editField: { gap: 4 },
+  editLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  editInput: { borderRadius: 10, borderWidth: 1, padding: 12, fontSize: 15, fontFamily: "Inter_400Regular" },
+  purchaseRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 14,
+    borderBottomWidth: 1,
+  },
+  purchaseItems: { fontSize: 13, fontFamily: "Inter_500Medium", flex: 1, marginRight: 8 },
+  purchaseDate: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  purchaseAmount: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  menuList: { gap: 8 },
+  menuRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  menuLabel: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },
+});
