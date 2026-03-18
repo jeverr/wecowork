@@ -223,7 +223,14 @@ export default function ProfileScreen() {
           onPress={() => {
             Alert.alert("Log ud", "Er du sikker på at du vil logge ud?", [
               { text: "Annuller", style: "cancel" },
-              { text: "Log ud", style: "destructive", onPress: logout },
+              {
+                text: "Log ud",
+                style: "destructive",
+                onPress: async () => {
+                  await logout();
+                  router.replace("/(auth)/login");
+                },
+              },
             ]);
           }}
           variant="ghost"
