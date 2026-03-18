@@ -89,6 +89,7 @@ export default function RegisterScreen() {
   const [showAddCompany, setShowAddCompany] = useState(false);
   const [newCompanyName, setNewCompanyName] = useState("");
   const [newCompanyIndustry, setNewCompanyIndustry] = useState("");
+  const [newCompanyDesc, setNewCompanyDesc] = useState("");
 
   const { register } = useAuth();
   const colorScheme = useColorScheme();
@@ -103,7 +104,7 @@ export default function RegisterScreen() {
   });
 
   const createCompanyMutation = useMutation({
-    mutationFn: (data: { name: string; industry?: string }) =>
+    mutationFn: (data: { name: string; industry?: string; description?: string }) =>
       publicFetch("/companies", { method: "POST", body: JSON.stringify(data) }),
     onSuccess: (company: Company) => {
       queryClient.invalidateQueries({ queryKey: ["companies-public"] });
@@ -113,6 +114,7 @@ export default function RegisterScreen() {
       setShowPicker(false);
       setNewCompanyName("");
       setNewCompanyIndustry("");
+      setNewCompanyDesc("");
     },
   });
 
@@ -149,6 +151,7 @@ export default function RegisterScreen() {
     createCompanyMutation.mutate({
       name: newCompanyName.trim(),
       industry: newCompanyIndustry.trim() || undefined,
+      description: newCompanyDesc.trim() || undefined,
     });
   };
 
@@ -372,6 +375,23 @@ export default function RegisterScreen() {
               </View>
             </View>
 
+            <View style={styles.inputGroup}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Beskrivelse (valgfrit)</Text>
+              <View style={[styles.textAreaContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <TextInput
+                  style={[styles.textArea, { color: theme.text }]}
+                  placeholder="Fortæl kort om jeres virksomhed..."
+                  placeholderTextColor={theme.textMuted}
+                  value={newCompanyDesc}
+                  onChangeText={setNewCompanyDesc}
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
+                  autoCorrect={false}
+                />
+              </View>
+            </View>
+
             <WecoButton
               title="Opret virksomhed"
               onPress={handleAddCompany}
@@ -479,4 +499,15 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   addCompanyText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  textAreaContainer: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 14,
+  },
+  textArea: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    minHeight: 72,
+    lineHeight: 22,
+  },
 });
