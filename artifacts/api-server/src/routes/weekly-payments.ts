@@ -224,9 +224,15 @@ router.patch("/:id/approve", authenticate, async (req: AuthRequest, res) => {
     return;
   }
 
+  const payment = payments[0];
+  if (payment.status !== "pending") {
+    res.status(409).json({ error: "Conflict", message: "Kun betalinger med status 'afventer' kan godkendes" });
+    return;
+  }
+
   const [updated] = await db.update(weeklyPaymentsTable)
     .set({ status: "approved", approvedAt: new Date(), approvedById: req.userId })
-    .where(eq(weeklyPaymentsTable.id, id))
+    .where(and(eq(weeklyPaymentsTable.id, id), eq(weeklyPaymentsTable.status, "pending")))
     .returning();
 
   res.json(mapPayment(updated));

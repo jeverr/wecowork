@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer, numeric, jsonb, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, numeric, jsonb, pgEnum, uniqueIndex } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
 export const weeklyPaymentStatusEnum = pgEnum("weekly_payment_status", ["pending", "approved"]);
@@ -20,6 +20,8 @@ export const weeklyPaymentsTable = pgTable("weekly_payments", {
   approvedAt: timestamp("approved_at"),
   approvedById: integer("approved_by_id").references(() => usersTable.id),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => ({
+  userWeekUnique: uniqueIndex("weekly_payments_user_week_unique").on(table.userId, table.weekStart),
+}));
 
 export type WeeklyPayment = typeof weeklyPaymentsTable.$inferSelect;
