@@ -4,6 +4,7 @@ import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
 import {
   Alert,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -34,6 +35,7 @@ export default function ProfileScreen() {
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [company, setCompany] = useState(user?.company ?? "");
   const [saving, setSaving] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const { data: purchases = [], refetch: refetchPurchases } = useQuery({
     queryKey: ["purchases"],
@@ -91,6 +93,7 @@ export default function ProfileScreen() {
   );
 
   return (
+    <View style={[styles.outerContainer, { backgroundColor: theme.background }]}>
     <ScrollView
       style={[styles.container, { backgroundColor: theme.background }]}
       contentContainerStyle={{ paddingBottom: bottomPad + 100 }}
@@ -220,30 +223,58 @@ export default function ProfileScreen() {
 
         <WecoButton
           title="Log ud"
-          onPress={() => {
-            Alert.alert("Log ud", "Er du sikker på at du vil logge ud?", [
-              { text: "Annuller", style: "cancel" },
-              {
-                text: "Log ud",
-                style: "destructive",
-                onPress: async () => {
-                  await logout();
-                  router.replace("/(auth)/login");
-                },
-              },
-            ]);
-          }}
+          onPress={() => setConfirmLogout(true)}
           variant="ghost"
           fullWidth
           style={{ marginTop: 8 }}
           textStyle={{ color: "#EF4444" }}
         />
+
       </View>
     </ScrollView>
+
+      {/* Logout confirmation modal */}
+      <Modal
+        visible={confirmLogout}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmLogout(false)}
+      >
+        <Pressable
+          style={styles.logoutOverlay}
+          onPress={() => setConfirmLogout(false)}
+        >
+          <Pressable
+            style={[styles.logoutDialog, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}
+            onPress={e => e.stopPropagation()}
+          >
+            <Text style={[styles.logoutTitle, { color: theme.text }]}>Log ud</Text>
+            <Text style={[styles.logoutMsg, { color: theme.textSecondary }]}>
+              Er du sikker på at du vil logge ud?
+            </Text>
+            <View style={styles.logoutActions}>
+              <Pressable
+                onPress={() => setConfirmLogout(false)}
+                style={[styles.logoutCancelBtn, { borderColor: theme.border }]}
+              >
+                <Text style={[styles.logoutCancelText, { color: theme.textSecondary }]}>Annuller</Text>
+              </Pressable>
+              <Pressable
+                onPress={logout}
+                style={styles.logoutConfirmBtn}
+              >
+                <Text style={styles.logoutConfirmText}>Log ud</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  outerContainer: { flex: 1 },
   container: { flex: 1 },
   header: {
     paddingHorizontal: 24,
@@ -321,4 +352,41 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   menuLabel: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },
+  logoutOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.4)",
+    paddingHorizontal: 32,
+  },
+  logoutDialog: {
+    width: "100%",
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    elevation: 10,
+  },
+  logoutTitle: { fontSize: 18, fontFamily: "Inter_700Bold", marginBottom: 8 },
+  logoutMsg: { fontSize: 15, fontFamily: "Inter_400Regular", lineHeight: 22, marginBottom: 20 },
+  logoutActions: { flexDirection: "row", gap: 10 },
+  logoutCancelBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  logoutCancelText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  logoutConfirmBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 12,
+    backgroundColor: "#EF4444",
+    alignItems: "center",
+  },
+  logoutConfirmText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" },
 });
