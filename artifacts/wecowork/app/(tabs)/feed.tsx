@@ -3,7 +3,6 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
 import {
-  Alert,
   FlatList,
   Modal,
   Platform,
@@ -35,10 +34,11 @@ interface Post {
   updatedAt: string;
 }
 
-function PostCard({ post, onPress, onDelete, isOwn, isAdmin }: {
+function PostCard({ post, onPress, onDelete, onPin, isOwn, isAdmin }: {
   post: Post;
   onPress: () => void;
   onDelete: () => void;
+  onPin: () => void;
   isOwn: boolean;
   isAdmin: boolean;
 }) {
@@ -88,11 +88,30 @@ function PostCard({ post, onPress, onDelete, isOwn, isAdmin }: {
           <Text style={[styles.postAuthor, { color: theme.text }]}>{post.userName}</Text>
           <Text style={[styles.postTime, { color: theme.textMuted }]}>{timeAgo(post.createdAt)}</Text>
         </View>
-        {(isOwn || isAdmin) && (
-          <Pressable onPress={onDelete} style={styles.deleteBtn} hitSlop={8}>
-            <Feather name="trash-2" size={16} color={theme.textMuted} />
-          </Pressable>
-        )}
+        <View style={styles.actionBtns}>
+          {isAdmin && (
+            <Pressable
+              onPress={(e) => { e.stopPropagation(); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onPin(); }}
+              style={[styles.actionBtn, { backgroundColor: post.isPinned ? theme.accentLight : "transparent" }]}
+              hitSlop={8}
+            >
+              <Feather
+                name="pin"
+                size={15}
+                color={post.isPinned ? theme.accent : theme.textMuted}
+              />
+            </Pressable>
+          )}
+          {(isOwn || isAdmin) && (
+            <Pressable
+              onPress={(e) => { e.stopPropagation(); onDelete(); }}
+              style={styles.actionBtn}
+              hitSlop={8}
+            >
+              <Feather name="trash-2" size={15} color={theme.textMuted} />
+            </Pressable>
+          )}
+        </View>
       </View>
       <Text style={[styles.postTitle, { color: theme.text }]}>{post.title}</Text>
       <Text style={[styles.postContent, { color: theme.textSecondary }]} numberOfLines={3}>
@@ -122,6 +141,7 @@ export default function FeedScreen() {
   const [showCreate, setShowCreate] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
 
   const { data: posts = [], isLoading, refetch } = useQuery<Post[]>({
     queryKey: ["posts"],
@@ -137,22 +157,28 @@ export default function FeedScreen() {
       setNewTitle("");
       setNewContent("");
     },
-    onError: (e: any) => Alert.alert("Fejl", e.message),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => apiFetch(`/posts/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+      setDeleteTarget(null);
+    },
+  });
+
+  const pinMutation = useMutation({
+    mutationFn: ({ id, isPinned }: { id: number; isPinned: boolean }) =>
+      apiFetch(`/posts/${id}`, { method: "PATCH", body: JSON.stringify({ isPinned }) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["posts"] }),
-    onError: (e: any) => Alert.alert("Fejl", e.message),
   });
 
   const handleCreate = () => {
-    if (!newTitle.trim() || !newContent.trim()) {
-      Alert.alert("Fejl", "Udfyld titel og indhold");
-      return;
-    }
+    if (!newTitle.trim() || !newContent.trim()) return;
     createMutation.mutate({ title: newTitle.trim(), content: newContent.trim() });
   };
+
+  const isAdmin = user?.role === "admin";
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -191,33 +217,20 @@ export default function FeedScreen() {
           <PostCard
             post={item}
             isOwn={item.userId === user?.id}
-            isAdmin={user?.role === "admin"}
+            isAdmin={isAdmin}
             onPress={() => router.push({ pathname: "/post/[id]", params: { id: item.id } })}
-            onDelete={() => {
-              Alert.alert("Slet opslag", "Er du sikker på at du vil slette dette opslag?", [
-                { text: "Annuller", style: "cancel" },
-                { text: "Slet", style: "destructive", onPress: () => deleteMutation.mutate(item.id) },
-              ]);
-            }}
+            onDelete={() => setDeleteTarget(item.id)}
+            onPin={() => pinMutation.mutate({ id: item.id, isPinned: !item.isPinned })}
           />
         )}
       />
 
       {/* Create post modal */}
-      <Modal
-        visible={showCreate}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowCreate(false)}
-      >
+      <Modal visible={showCreate} transparent animationType="slide" onRequestClose={() => setShowCreate(false)}>
         <Pressable style={styles.modalOverlay} onPress={() => setShowCreate(false)}>
-          <Pressable
-            style={[styles.modalSheet, { backgroundColor: theme.backgroundCard }]}
-            onPress={e => e.stopPropagation()}
-          >
+          <Pressable style={[styles.modalSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
             <View style={styles.cartHandle} />
             <Text style={[styles.modalTitle, { color: theme.text }]}>Nyt opslag</Text>
-
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Titel</Text>
               <TextInput
@@ -228,7 +241,6 @@ export default function FeedScreen() {
                 placeholderTextColor={theme.textMuted}
               />
             </View>
-
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Indhold</Text>
               <TextInput
@@ -242,15 +254,25 @@ export default function FeedScreen() {
                 textAlignVertical="top"
               />
             </View>
+            <WecoButton title="Del opslag" onPress={handleCreate} loading={createMutation.isPending} fullWidth size="lg" style={{ marginTop: 8 }} />
+          </Pressable>
+        </Pressable>
+      </Modal>
 
-            <WecoButton
-              title="Del opslag"
-              onPress={handleCreate}
-              loading={createMutation.isPending}
-              fullWidth
-              size="lg"
-              style={{ marginTop: 8 }}
-            />
+      {/* Delete confirm modal */}
+      <Modal visible={deleteTarget !== null} transparent animationType="fade" onRequestClose={() => setDeleteTarget(null)}>
+        <Pressable style={styles.confirmOverlay} onPress={() => setDeleteTarget(null)}>
+          <Pressable style={[styles.confirmDialog, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]} onPress={e => e.stopPropagation()}>
+            <Text style={[styles.confirmTitle, { color: theme.text }]}>Slet opslag</Text>
+            <Text style={[styles.confirmMsg, { color: theme.textSecondary }]}>Er du sikker på at du vil slette dette opslag?</Text>
+            <View style={styles.confirmActions}>
+              <Pressable onPress={() => setDeleteTarget(null)} style={[styles.confirmCancelBtn, { borderColor: theme.border }]}>
+                <Text style={[styles.confirmCancelText, { color: theme.textSecondary }]}>Annuller</Text>
+              </Pressable>
+              <Pressable onPress={() => deleteTarget !== null && deleteMutation.mutate(deleteTarget)} style={styles.confirmDeleteBtn}>
+                <Text style={styles.confirmDeleteText}>Slet</Text>
+              </Pressable>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -280,7 +302,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 4,
     elevation: 2,
-    gap: 0,
   },
   pinnedBanner: {
     flexDirection: "row",
@@ -310,7 +331,8 @@ const styles = StyleSheet.create({
   postMeta: { flex: 1 },
   postAuthor: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   postTime: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  deleteBtn: { padding: 4 },
+  actionBtns: { flexDirection: "row", alignItems: "center", gap: 4 },
+  actionBtn: { padding: 6, borderRadius: 8 },
   postTitle: { fontSize: 17, fontFamily: "Inter_700Bold", marginBottom: 6 },
   postContent: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 21, marginBottom: 12 },
   postFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
@@ -327,4 +349,13 @@ const styles = StyleSheet.create({
   inputLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
   inputField: { borderRadius: 12, borderWidth: 1, padding: 14, fontSize: 16, fontFamily: "Inter_400Regular" },
   textAreaField: { borderRadius: 12, borderWidth: 1, padding: 14, fontSize: 15, fontFamily: "Inter_400Regular", minHeight: 120 },
+  confirmOverlay: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,0.45)", paddingHorizontal: 32 },
+  confirmDialog: { width: "100%", borderRadius: 18, borderWidth: 1, padding: 24 },
+  confirmTitle: { fontSize: 18, fontFamily: "Inter_700Bold", marginBottom: 8 },
+  confirmMsg: { fontSize: 15, fontFamily: "Inter_400Regular", lineHeight: 22, marginBottom: 20 },
+  confirmActions: { flexDirection: "row", gap: 10 },
+  confirmCancelBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, borderWidth: 1, alignItems: "center" },
+  confirmCancelText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  confirmDeleteBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, backgroundColor: "#EF4444", alignItems: "center" },
+  confirmDeleteText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" },
 });
