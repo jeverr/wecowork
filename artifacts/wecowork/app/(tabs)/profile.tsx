@@ -53,6 +53,7 @@ export default function ProfileScreen() {
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [saving, setSaving] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [showAllPayments, setShowAllPayments] = useState(false);
 
   // Multi-select company picker
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>(() => parseCompanies(user?.company));
@@ -309,7 +310,14 @@ export default function ProfileScreen() {
         {/* Payment history */}
         {user?.role !== "admin" && paymentHistory.length > 0 && (
           <>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Betalingshistorik</Text>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Betalingshistorik</Text>
+              {paymentHistory.length > 5 && (
+                <Pressable onPress={() => setShowAllPayments(true)}>
+                  <Text style={[styles.seeAllText, { color: theme.accent }]}>Se alle</Text>
+                </Pressable>
+              )}
+            </View>
             <View style={[styles.card, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
               {paymentHistory.slice(0, 5).map((p: any) => {
                 const isPaid = p.status === "approved";
@@ -328,6 +336,15 @@ export default function ProfileScreen() {
                   </View>
                 );
               })}
+              {paymentHistory.length > 5 && (
+                <Pressable
+                  onPress={() => setShowAllPayments(true)}
+                  style={[styles.seeAllRow, { borderTopColor: theme.borderLight }]}
+                >
+                  <Text style={[styles.seeAllRowText, { color: theme.accent }]}>Se alle {paymentHistory.length} uger</Text>
+                  <Feather name="chevron-right" size={15} color={theme.accent} />
+                </Pressable>
+              )}
             </View>
           </>
         )}
@@ -365,6 +382,45 @@ export default function ProfileScreen() {
                 <Text style={styles.logoutConfirmText}>Log ud</Text>
               </Pressable>
             </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* All payments history modal */}
+      <Modal visible={showAllPayments} transparent animationType="slide" onRequestClose={() => setShowAllPayments(false)}>
+        <Pressable style={styles.sheetOverlay} onPress={() => setShowAllPayments(false)}>
+          <Pressable style={[styles.pickerSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
+            <View style={styles.sheetHandle} />
+            <Text style={[styles.sheetTitle, { color: theme.text }]}>Betalingshistorik</Text>
+            <FlatList
+              data={paymentHistory}
+              keyExtractor={(p: any) => String(p.id)}
+              style={styles.pickerList}
+              showsVerticalScrollIndicator={false}
+              renderItem={({ item: p }: { item: any }) => {
+                const isPaid = p.status === "approved";
+                return (
+                  <View style={[styles.payHistRow, { borderBottomColor: theme.borderLight }]}>
+                    <View style={[styles.payHistIcon, { backgroundColor: isPaid ? "#ECFDF5" : "#FFF7ED" }]}>
+                      <Feather name={isPaid ? "check-circle" : "clock"} size={15} color={isPaid ? "#10B981" : "#F59E0B"} />
+                    </View>
+                    <View style={styles.payHistInfo}>
+                      <Text style={[styles.payHistWeek, { color: theme.text }]}>{p.weekLabel}</Text>
+                      <Text style={[styles.payHistStatus, { color: isPaid ? "#10B981" : "#F59E0B" }]}>
+                        {isPaid ? "Betalt" : "Afventer"}
+                      </Text>
+                    </View>
+                    <Text style={[styles.payHistAmount, { color: theme.text }]}>{Number(p.totalAmount).toFixed(2)} kr.</Text>
+                  </View>
+                );
+              }}
+            />
+            <Pressable
+              onPress={() => setShowAllPayments(false)}
+              style={[styles.cancelBtn, { borderColor: theme.border, marginTop: 12, marginBottom: 8 }]}
+            >
+              <Text style={[styles.cancelBtnText, { color: theme.text }]}>Luk</Text>
+            </Pressable>
           </Pressable>
         </Pressable>
       </Modal>
@@ -621,4 +677,8 @@ const styles = StyleSheet.create({
   payHistWeek: { fontSize: 14, fontFamily: "Inter_500Medium" },
   payHistStatus: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 1 },
   payHistAmount: { fontSize: 15, fontFamily: "Inter_700Bold" },
+  sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
+  seeAllText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  seeAllRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 12, borderTopWidth: 1 },
+  seeAllRowText: { fontSize: 13, fontFamily: "Inter_500Medium" },
 });

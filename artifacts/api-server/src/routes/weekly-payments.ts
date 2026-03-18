@@ -4,6 +4,8 @@ import { weeklyPaymentsTable, purchasesTable, usersTable } from "@workspace/db/s
 import { eq, and, gte, lte, desc } from "drizzle-orm";
 import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
 
+type PurchaseItem = { productId: number; productName: string; quantity: number; unitPrice: number };
+
 const router: IRouter = Router();
 
 function getISOWeekBounds(date: Date = new Date()): { weekStart: Date; weekEnd: Date } {
@@ -127,7 +129,7 @@ router.post("/request", authenticate, async (req: AuthRequest, res) => {
   const itemsSnapshot = purchases.map(p => ({
     purchaseId: p.id,
     date: p.createdAt.toISOString(),
-    items: (p.items as any[]).map(i => ({
+    items: (p.items as PurchaseItem[]).map(i => ({
       productName: i.productName,
       quantity: i.quantity,
       unitPrice: i.unitPrice,
@@ -135,24 +137,14 @@ router.post("/request", authenticate, async (req: AuthRequest, res) => {
     amount: parseFloat(p.totalAmount),
   }));
 
-  let payment;
-  if (existingPayments.length > 0) {
-    const [updated] = await db.update(weeklyPaymentsTable)
-      .set({ status: "pending", totalAmount: String(totalAmount), itemsSnapshot, requestedAt: new Date() })
-      .where(eq(weeklyPaymentsTable.id, existingPayments[0].id))
-      .returning();
-    payment = updated;
-  } else {
-    const [created] = await db.insert(weeklyPaymentsTable).values({
-      userId: req.userId!,
-      weekStart: weekStartStr,
-      weekEnd: weekEndStr,
-      totalAmount: String(totalAmount),
-      itemsSnapshot,
-      status: "pending",
-    }).returning();
-    payment = created;
-  }
+  const [payment] = await db.insert(weeklyPaymentsTable).values({
+    userId: req.userId!,
+    weekStart: weekStartStr,
+    weekEnd: weekEndStr,
+    totalAmount: String(totalAmount),
+    itemsSnapshot,
+    status: "pending",
+  }).returning();
 
   res.status(201).json(mapPayment(payment));
 });

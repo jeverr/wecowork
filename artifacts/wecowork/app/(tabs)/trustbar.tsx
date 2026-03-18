@@ -37,6 +37,10 @@ interface CartItem {
   quantity: number;
 }
 
+type ProductListItem =
+  | { type: "header"; id: string; title: string }
+  | { type: "product"; id: string; product: Product };
+
 interface WeeklyPurchase {
   id: number;
   items: Array<{ productName: string; quantity: number; unitPrice: number }>;
@@ -271,7 +275,7 @@ export default function TrustbarScreen() {
     );
   };
 
-  const allProducts = Object.entries(groupedProducts).flatMap(([cat, items]) => [
+  const allProducts: ProductListItem[] = Object.entries(groupedProducts).flatMap(([cat, items]) => [
     { type: "header" as const, id: `h-${cat}`, title: cat },
     ...items.map(p => ({ type: "product" as const, id: `p-${p.id}`, product: p })),
   ]);
@@ -513,11 +517,11 @@ export default function TrustbarScreen() {
           contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: bottomPad + 100 }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={isLoading} onRefresh={() => { refetch(); refetchWeek(); }} tintColor={theme.accent} />}
-          renderItem={({ item }) => {
+          renderItem={({ item }: { item: ProductListItem }) => {
             if (item.type === "header") {
               return <Text style={[styles.categoryHeader, { color: theme.textSecondary }]}>{item.title}</Text>;
             }
-            return renderProduct({ item: (item as any).product });
+            return renderProduct({ item: item.product });
           }}
           ListFooterComponent={!isAdmin ? <WeeklyBillSection /> : null}
         />
