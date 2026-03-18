@@ -16,10 +16,10 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, API_BASE } from "@/lib/api";
 import { WecoButton } from "@/components/ui/WecoButton";
 
 export default function ProfileScreen() {
@@ -33,9 +33,31 @@ export default function ProfileScreen() {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name ?? "");
   const [phone, setPhone] = useState(user?.phone ?? "");
-  const [company, setCompany] = useState(user?.company ?? "");
   const [saving, setSaving] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+
+  const [showAddCompany, setShowAddCompany] = useState(false);
+  const [newCompanyName, setNewCompanyName] = useState("");
+  const [newCompanyIndustry, setNewCompanyIndustry] = useState("");
+  const [newCompanyDesc, setNewCompanyDesc] = useState("");
+
+  const queryClient = useQueryClient();
+
+  const createCompanyMutation = useMutation({
+    mutationFn: (data: { name: string; industry?: string; description?: string }) =>
+      fetch(`${API_BASE}/companies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }).then(r => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["companies"] });
+      setShowAddCompany(false);
+      setNewCompanyName("");
+      setNewCompanyIndustry("");
+      setNewCompanyDesc("");
+    },
+  });
 
   const { data: purchases = [], refetch: refetchPurchases } = useQuery({
     queryKey: ["purchases"],
@@ -49,15 +71,24 @@ export default function ProfileScreen() {
     try {
       await apiFetch(`/users/${user?.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ name, phone, company }),
+        body: JSON.stringify({ name, phone }),
       });
-      updateUser({ name, phone, company });
+      updateUser({ name, phone });
       setEditing(false);
     } catch (e: any) {
       Alert.alert("Fejl", e.message);
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleAddCompany = () => {
+    if (!newCompanyName.trim()) return;
+    createCompanyMutation.mutate({
+      name: newCompanyName.trim(),
+      industry: newCompanyIndustry.trim() || undefined,
+      description: newCompanyDesc.trim() || undefined,
+    });
   };
 
   const totalSpent = purchases.reduce((sum: number, p: any) => sum + (p.totalAmount ?? 0), 0);
@@ -142,7 +173,6 @@ export default function ProfileScreen() {
             if (!editing) {
               setName(user?.name ?? "");
               setPhone(user?.phone ?? "");
-              setCompany(user?.company ?? "");
             }
           }}>
             <Feather name={editing ? "x" : "edit-2"} size={18} color={theme.accent} />
@@ -171,11 +201,12 @@ export default function ProfileScreen() {
               </View>
               <View style={styles.editField}>
                 <Text style={[styles.editLabel, { color: theme.textMuted }]}>Virksomhed</Text>
-                <TextInput
-                  style={[styles.editInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
-                  value={company}
-                  onChangeText={setCompany}
-                />
+                <View style={[styles.editReadOnly, { borderColor: theme.border, backgroundColor: theme.borderLight }]}>
+                  <Text style={[styles.editReadOnlyText, { color: theme.textSecondary }]}>
+                    {user?.company || "–"}
+                  </Text>
+                  <Feather name="lock" size={13} color={theme.textMuted} />
+                </View>
               </View>
               <WecoButton title="Gem ændringer" onPress={handleSave} loading={saving} fullWidth />
             </View>
@@ -217,6 +248,7 @@ export default function ProfileScreen() {
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Mere</Text>
         <View style={styles.menuList}>
           <MenuRow icon="building" label="Virksomheder" onPress={() => router.push("/companies")} />
+          <MenuRow icon="plus-circle" label="Opret ny virksomhed" onPress={() => { setNewCompanyName(""); setNewCompanyIndustry(""); setNewCompanyDesc(""); setShowAddCompany(true); }} />
           <MenuRow icon="calendar" label="Mine bookinger" onPress={() => router.push("/(tabs)/booking")} />
           <MenuRow icon="file-text" label="Dokumenter" onPress={() => router.push("/documents")} />
         </View>
@@ -266,6 +298,70 @@ export default function ProfileScreen() {
                 <Text style={styles.logoutConfirmText}>Log ud</Text>
               </Pressable>
             </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+      {/* Create company modal */}
+      <Modal visible={showAddCompany} transparent animationType="slide" onRequestClose={() => setShowAddCompany(false)}>
+        <Pressable style={styles.sheetOverlay} onPress={() => setShowAddCompany(false)}>
+          <Pressable style={[styles.addCompanySheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
+            <View style={styles.sheetHandle} />
+            <Text style={[styles.sheetTitle, { color: theme.text }]}>Opret ny virksomhed</Text>
+            <Text style={[styles.sheetSub, { color: theme.textSecondary }]}>
+              Virksomheden vil blive synlig for alle i appen under Virksomheder.
+            </Text>
+
+            <View style={styles.addCompanyField}>
+              <Text style={[styles.addCompanyLabel, { color: theme.textMuted }]}>Virksomhedsnavn *</Text>
+              <View style={[styles.addCompanyInput, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <Feather name="briefcase" size={16} color={theme.textMuted} />
+                <TextInput
+                  style={[styles.addCompanyTextInput, { color: theme.text }]}
+                  placeholder="Fx Acme ApS"
+                  placeholderTextColor={theme.textMuted}
+                  value={newCompanyName}
+                  onChangeText={setNewCompanyName}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                />
+              </View>
+            </View>
+
+            <View style={styles.addCompanyField}>
+              <Text style={[styles.addCompanyLabel, { color: theme.textMuted }]}>Branche (valgfrit)</Text>
+              <View style={[styles.addCompanyInput, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <Feather name="tag" size={16} color={theme.textMuted} />
+                <TextInput
+                  style={[styles.addCompanyTextInput, { color: theme.text }]}
+                  placeholder="Fx Software, Design, Jura..."
+                  placeholderTextColor={theme.textMuted}
+                  value={newCompanyIndustry}
+                  onChangeText={setNewCompanyIndustry}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                />
+              </View>
+            </View>
+
+            <View style={styles.addCompanyField}>
+              <Text style={[styles.addCompanyLabel, { color: theme.textMuted }]}>Beskrivelse (valgfrit)</Text>
+              <View style={[styles.addCompanyTextArea, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <TextInput
+                  style={[styles.addCompanyTextInput, { color: theme.text }]}
+                  placeholder="Fortæl kort om jeres virksomhed..."
+                  placeholderTextColor={theme.textMuted}
+                  value={newCompanyDesc}
+                  onChangeText={setNewCompanyDesc}
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
+                  autoCorrect={false}
+                />
+              </View>
+            </View>
+
+            <WecoButton title="Opret virksomhed" onPress={handleAddCompany} loading={createCompanyMutation.isPending} fullWidth size="lg" style={{ marginTop: 4 }} />
+            <WecoButton title="Annuller" onPress={() => setShowAddCompany(false)} variant="ghost" fullWidth style={{ marginTop: 4 }} />
           </Pressable>
         </Pressable>
       </Modal>
@@ -389,4 +485,47 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   logoutConfirmText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" },
+  editReadOnly: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  editReadOnlyText: { fontSize: 15, fontFamily: "Inter_400Regular" },
+  addCompanySheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    paddingTop: 12,
+    gap: 12,
+  },
+  sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#D1D5DB", alignSelf: "center", marginBottom: 8 },
+  sheetTitle: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  sheetSub: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
+  addCompanyField: { gap: 6 },
+  addCompanyLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  addCompanyInput: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  addCompanyTextInput: { flex: 1, fontSize: 15, fontFamily: "Inter_400Regular" },
+  addCompanyTextArea: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+    minHeight: 80,
+  },
+  sheetOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(0,0,0,0.5)",
+  },
 });
