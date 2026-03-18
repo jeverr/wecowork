@@ -1,8 +1,10 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
+  FlatList,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -13,9 +15,18 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { WecoButton } from "@/components/ui/WecoButton";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+import { apiFetch } from "@/lib/api";
+import { API_BASE } from "@/lib/api";
+
+interface Company {
+  id: number;
+  name: string;
+  industry?: string;
+}
 
 interface InputFieldProps {
   icon: React.ComponentProps<typeof Feather>["name"];
@@ -50,18 +61,65 @@ function InputField({ icon, placeholder, value, onChangeText, keyboardType, auto
   );
 }
 
+async function publicFetch(path: string, options?: RequestInit) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...(options?.headers as Record<string, string>) },
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.message || `API error ${res.status}`);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
 export default function RegisterScreen() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
-  const [company, setCompany] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);
+  const [showPicker, setShowPicker] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const [showAddCompany, setShowAddCompany] = useState(false);
+  const [newCompanyName, setNewCompanyName] = useState("");
+  const [newCompanyIndustry, setNewCompanyIndustry] = useState("");
+
   const { register } = useAuth();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? "light"];
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+
+  const { data: companies = [] } = useQuery<Company[]>({
+    queryKey: ["companies-public"],
+    queryFn: () => publicFetch("/companies"),
+    staleTime: 30000,
+  });
+
+  const createCompanyMutation = useMutation({
+    mutationFn: (data: { name: string; industry?: string }) =>
+      publicFetch("/companies", { method: "POST", body: JSON.stringify(data) }),
+    onSuccess: (company: Company) => {
+      queryClient.invalidateQueries({ queryKey: ["companies-public"] });
+      queryClient.invalidateQueries({ queryKey: ["companies"] });
+      setSelectedCompany(company);
+      setShowAddCompany(false);
+      setShowPicker(false);
+      setNewCompanyName("");
+      setNewCompanyIndustry("");
+    },
+  });
+
+  const filteredCompanies = useMemo(() =>
+    companies.filter(c => c.name.toLowerCase().includes(search.toLowerCase())),
+    [companies, search]
+  );
 
   const handleRegister = async () => {
     if (!name || !email || !password) {
@@ -71,7 +129,13 @@ export default function RegisterScreen() {
     setLoading(true);
     setError("");
     try {
-      await register(name.trim(), email.trim(), password, phone.trim() || undefined, company.trim() || undefined);
+      await register(
+        name.trim(),
+        email.trim(),
+        password,
+        phone.trim() || undefined,
+        selectedCompany?.name || undefined
+      );
       router.replace("/(tabs)");
     } catch (e: any) {
       setError(e.message || "Registrering mislykkedes");
@@ -80,7 +144,20 @@ export default function RegisterScreen() {
     }
   };
 
-  const inputProps = { textMuted: theme.textMuted, text: theme.text, backgroundSecondary: theme.backgroundSecondary, border: theme.border };
+  const handleAddCompany = () => {
+    if (!newCompanyName.trim()) return;
+    createCompanyMutation.mutate({
+      name: newCompanyName.trim(),
+      industry: newCompanyIndustry.trim() || undefined,
+    });
+  };
+
+  const inputProps = {
+    textMuted: theme.textMuted,
+    text: theme.text,
+    backgroundSecondary: theme.backgroundSecondary,
+    border: theme.border,
+  };
 
   return (
     <KeyboardAvoidingView
@@ -133,7 +210,16 @@ export default function RegisterScreen() {
 
           <View style={styles.inputGroup}>
             <Text style={[styles.label, { color: theme.textSecondary }]}>Virksomhed</Text>
-            <InputField {...inputProps} icon="briefcase" placeholder="Din virksomhed" value={company} onChangeText={setCompany} />
+            <Pressable
+              onPress={() => { setSearch(""); setShowPicker(true); }}
+              style={[styles.inputContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+            >
+              <Feather name="briefcase" size={18} color={theme.textMuted} style={styles.inputIcon} />
+              <Text style={[styles.pickerText, { color: selectedCompany ? theme.text : theme.textMuted }]}>
+                {selectedCompany ? selectedCompany.name : "Vælg eller opret virksomhed"}
+              </Text>
+              <Feather name="chevron-down" size={16} color={theme.textMuted} />
+            </Pressable>
           </View>
 
           <WecoButton
@@ -153,6 +239,157 @@ export default function RegisterScreen() {
           </Pressable>
         </View>
       </ScrollView>
+
+      {/* Company picker modal */}
+      <Modal visible={showPicker} transparent animationType="slide" onRequestClose={() => setShowPicker(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setShowPicker(false)}>
+          <Pressable style={[styles.pickerSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
+            <View style={styles.sheetHandle} />
+            <Text style={[styles.sheetTitle, { color: theme.text }]}>Vælg virksomhed</Text>
+
+            {/* Search */}
+            <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+              <Feather name="search" size={16} color={theme.textMuted} />
+              <TextInput
+                style={[styles.searchInput, { color: theme.text }]}
+                placeholder="Søg virksomhed..."
+                placeholderTextColor={theme.textMuted}
+                value={search}
+                onChangeText={setSearch}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {search.length > 0 && (
+                <Pressable onPress={() => setSearch("")}>
+                  <Feather name="x" size={16} color={theme.textMuted} />
+                </Pressable>
+              )}
+            </View>
+
+            {/* "Ingen virksomhed" option */}
+            <Pressable
+              onPress={() => { setSelectedCompany(null); setShowPicker(false); }}
+              style={[styles.companyRow, { borderBottomColor: theme.borderLight }]}
+            >
+              <View style={[styles.companyRowIcon, { backgroundColor: theme.background }]}>
+                <Feather name="minus-circle" size={18} color={theme.textMuted} />
+              </View>
+              <Text style={[styles.companyRowText, { color: theme.textMuted }]}>Ingen virksomhed</Text>
+              {selectedCompany === null && <Feather name="check" size={16} color={theme.accent} />}
+            </Pressable>
+
+            {/* Company list */}
+            <FlatList
+              data={filteredCompanies}
+              keyExtractor={c => String(c.id)}
+              style={styles.companyList}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={() => (
+                <Text style={[styles.emptyListText, { color: theme.textMuted }]}>
+                  {search ? `Ingen resultater for "${search}"` : "Ingen virksomheder endnu"}
+                </Text>
+              )}
+              renderItem={({ item }) => {
+                const isSelected = selectedCompany?.id === item.id;
+                return (
+                  <Pressable
+                    onPress={() => { setSelectedCompany(item); setShowPicker(false); }}
+                    style={({ pressed }) => [
+                      styles.companyRow,
+                      { borderBottomColor: theme.borderLight, backgroundColor: pressed ? theme.borderLight : "transparent" },
+                    ]}
+                  >
+                    <View style={[styles.companyRowIcon, { backgroundColor: theme.accentLight }]}>
+                      <Text style={[styles.companyRowInitial, { color: theme.accent }]}>
+                        {item.name[0].toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={styles.companyRowInfo}>
+                      <Text style={[styles.companyRowText, { color: theme.text }]}>{item.name}</Text>
+                      {item.industry && (
+                        <Text style={[styles.companyRowSub, { color: theme.textMuted }]}>{item.industry}</Text>
+                      )}
+                    </View>
+                    {isSelected && <Feather name="check" size={16} color={theme.accent} />}
+                  </Pressable>
+                );
+              }}
+            />
+
+            {/* Add company button */}
+            <Pressable
+              onPress={() => setShowAddCompany(true)}
+              style={[styles.addCompanyBtn, { backgroundColor: theme.accentLight }]}
+            >
+              <Feather name="plus" size={18} color={theme.accent} />
+              <Text style={[styles.addCompanyText, { color: theme.accent }]}>Tilføj virksomhed</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Add new company modal */}
+      <Modal visible={showAddCompany} transparent animationType="slide" onRequestClose={() => setShowAddCompany(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setShowAddCompany(false)}>
+          <Pressable style={[styles.addSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
+            <View style={styles.sheetHandle} />
+            <Text style={[styles.sheetTitle, { color: theme.text }]}>Tilføj virksomhed</Text>
+            <Text style={[styles.sheetSub, { color: theme.textSecondary }]}>
+              Virksomheden vil blive synlig under Virksomheder i appen.
+            </Text>
+
+            <View style={styles.inputGroup}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Virksomhedsnavn *</Text>
+              <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <Feather name="briefcase" size={18} color={theme.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, { color: theme.text }]}
+                  placeholder="Fx Acme ApS"
+                  placeholderTextColor={theme.textMuted}
+                  value={newCompanyName}
+                  onChangeText={setNewCompanyName}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  autoFocus
+                />
+              </View>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Branche (valgfrit)</Text>
+              <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <Feather name="tag" size={18} color={theme.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, { color: theme.text }]}
+                  placeholder="Fx Software, Design, Jura..."
+                  placeholderTextColor={theme.textMuted}
+                  value={newCompanyIndustry}
+                  onChangeText={setNewCompanyIndustry}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                />
+              </View>
+            </View>
+
+            <WecoButton
+              title="Opret virksomhed"
+              onPress={handleAddCompany}
+              loading={createCompanyMutation.isPending}
+              fullWidth
+              size="lg"
+              style={{ marginTop: 8 }}
+            />
+            <WecoButton
+              title="Annuller"
+              onPress={() => setShowAddCompany(false)}
+              variant="ghost"
+              fullWidth
+              style={{ marginTop: 4 }}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -183,7 +420,63 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Inter_400Regular",
   },
+  pickerText: { flex: 1, paddingVertical: 14, fontSize: 16, fontFamily: "Inter_400Regular" },
   loginLink: { alignItems: "center", marginTop: 4 },
   loginText: { fontSize: 15, fontFamily: "Inter_400Regular" },
   loginTextBold: { fontFamily: "Inter_600SemiBold" },
+
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
+  pickerSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingTop: 12,
+    maxHeight: "80%",
+  },
+  addSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    paddingTop: 12,
+    gap: 14,
+  },
+  sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#D1D5DB", alignSelf: "center", marginBottom: 16 },
+  sheetTitle: { fontSize: 20, fontFamily: "Inter_700Bold", marginBottom: 4 },
+  sheetSub: { fontSize: 14, fontFamily: "Inter_400Regular", marginBottom: 4 },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
+  searchInput: { flex: 1, fontSize: 15, fontFamily: "Inter_400Regular" },
+  companyList: { maxHeight: 340, marginBottom: 8 },
+  companyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    paddingHorizontal: 2,
+  },
+  companyRowIcon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  companyRowInitial: { fontSize: 16, fontFamily: "Inter_700Bold" },
+  companyRowInfo: { flex: 1 },
+  companyRowText: { fontSize: 15, fontFamily: "Inter_500Medium" },
+  companyRowSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 1 },
+  emptyListText: { textAlign: "center", fontSize: 14, fontFamily: "Inter_400Regular", paddingVertical: 20 },
+  addCompanyBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 14,
+    marginTop: 4,
+  },
+  addCompanyText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
 });
