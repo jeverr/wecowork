@@ -103,12 +103,12 @@ router.post("/request", authenticate, async (req: AuthRequest, res) => {
     ))
     .limit(1);
 
-  if (existingPayments.length > 0) {
-    const existing = existingPayments[0];
-    if (existing.status === "pending" || existing.status === "approved") {
-      res.status(409).json({ error: "Conflict", message: "Din uge er allerede indsendt til godkendelse" });
-      return;
-    }
+  const existing = existingPayments[0] ?? null;
+
+  // Block re-submission if already pending or approved
+  if (existing?.status === "pending" || existing?.status === "approved") {
+    res.status(409).json({ error: "Conflict", message: "Din uge er allerede indsendt til godkendelse" });
+    return;
   }
 
   const purchases = await db.select().from(purchasesTable)
@@ -137,14 +137,25 @@ router.post("/request", authenticate, async (req: AuthRequest, res) => {
     amount: parseFloat(p.totalAmount),
   }));
 
-  const [payment] = await db.insert(weeklyPaymentsTable).values({
-    userId: req.userId!,
-    weekStart: weekStartStr,
-    weekEnd: weekEndStr,
-    totalAmount: String(totalAmount),
-    itemsSnapshot,
-    status: "pending",
-  }).returning();
+  let payment;
+  if (existing) {
+    // Update existing record (e.g. re-submission after a future "rejected" status)
+    const [updated] = await db.update(weeklyPaymentsTable)
+      .set({ status: "pending", totalAmount: String(totalAmount), itemsSnapshot, requestedAt: new Date() })
+      .where(eq(weeklyPaymentsTable.id, existing.id))
+      .returning();
+    payment = updated;
+  } else {
+    const [created] = await db.insert(weeklyPaymentsTable).values({
+      userId: req.userId!,
+      weekStart: weekStartStr,
+      weekEnd: weekEndStr,
+      totalAmount: String(totalAmount),
+      itemsSnapshot,
+      status: "pending",
+    }).returning();
+    payment = created;
+  }
 
   res.status(201).json(mapPayment(payment));
 });

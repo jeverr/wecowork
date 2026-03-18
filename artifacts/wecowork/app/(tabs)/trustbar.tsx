@@ -288,7 +288,8 @@ export default function TrustbarScreen() {
     const statusColor = status === "approved" ? theme.success : status === "pending" ? theme.warning : theme.accent;
     const statusBg = status === "approved" ? "#10B98120" : status === "pending" ? "#F59E0B20" : theme.accentLight;
     const statusText = status === "approved" ? "Betalt ✓" : status === "pending" ? "Afventer godkendelse" : "Åben";
-    const statusIcon = status === "approved" ? "check-circle" : status === "pending" ? "clock" : "circle";
+    const statusIcon: React.ComponentProps<typeof Feather>["name"] =
+      status === "approved" ? "check-circle" : status === "pending" ? "clock" : "circle";
 
     return (
       <View style={[styles.billSection, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
@@ -298,7 +299,7 @@ export default function TrustbarScreen() {
             <Text style={[styles.billWeek, { color: theme.textMuted }]}>{weekLabel}</Text>
           </View>
           <View style={[styles.statusPill, { backgroundColor: statusBg }]}>
-            <Feather name={statusIcon as any} size={12} color={statusColor} />
+            <Feather name={statusIcon} size={12} color={statusColor} />
             <Text style={[styles.statusText, { color: statusColor }]}>{statusText}</Text>
           </View>
         </View>
@@ -344,7 +345,7 @@ export default function TrustbarScreen() {
         {status === "approved" && (
           <View style={[styles.approvedBanner, { backgroundColor: "#ECFDF5" }]}>
             <Feather name="check-circle" size={14} color="#10B981" />
-            <Text style={styles.approvedBannerText}>Betaling godkendt! En ny uge er startet.</Text>
+            <Text style={styles.approvedBannerText}>Betaling godkendt! Ingen nye køb mulige denne uge.</Text>
           </View>
         )}
       </View>
