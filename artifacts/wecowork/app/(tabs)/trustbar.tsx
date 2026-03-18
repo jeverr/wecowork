@@ -7,6 +7,7 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -36,6 +37,43 @@ interface CartItem {
   quantity: number;
 }
 
+interface WeeklyPurchase {
+  id: number;
+  items: Array<{ productName: string; quantity: number; unitPrice: number }>;
+  totalAmount: number;
+  createdAt: string;
+}
+
+interface WeeklyPayment {
+  id: number;
+  userId: number;
+  userName?: string;
+  userEmail?: string;
+  weekStart: string;
+  weekEnd: string;
+  weekLabel: string;
+  totalAmount: number;
+  itemsSnapshot: Array<{
+    purchaseId: number;
+    date: string;
+    items: Array<{ productName: string; quantity: number; unitPrice: number }>;
+    amount: number;
+  }>;
+  status: "pending" | "approved";
+  requestedAt: string;
+  approvedAt: string | null;
+}
+
+interface CurrentWeek {
+  weekStart: string;
+  weekEnd: string;
+  weekLabel: string;
+  purchases: WeeklyPurchase[];
+  totalAmount: number;
+  status: "open" | "pending" | "approved";
+  payment: WeeklyPayment | null;
+}
+
 export default function TrustbarScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? "light"];
@@ -49,6 +87,10 @@ export default function TrustbarScreen() {
   const [cart, setCart] = useState<Map<number, CartItem>>(new Map());
   const [showCart, setShowCart] = useState(false);
   const [checkoutConfirm, setCheckoutConfirm] = useState(false);
+  const [adminTab, setAdminTab] = useState<"products" | "payments">("products");
+  const [showAdminHistory, setShowAdminHistory] = useState(false);
+  const [showMarkPaidConfirm, setShowMarkPaidConfirm] = useState(false);
+  const [expandedWeek, setExpandedWeek] = useState<number | null>(null);
 
   // Admin: edit product state
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -64,15 +106,50 @@ export default function TrustbarScreen() {
     queryFn: () => apiFetch("/products"),
   });
 
+  const { data: currentWeek, refetch: refetchWeek } = useQuery<CurrentWeek>({
+    queryKey: ["weekly-current"],
+    queryFn: () => apiFetch("/weekly-payments/current"),
+    enabled: !isAdmin,
+  });
+
+  const { data: pendingPayments = [], refetch: refetchPending } = useQuery<WeeklyPayment[]>({
+    queryKey: ["weekly-admin-pending"],
+    queryFn: () => apiFetch("/weekly-payments/admin/pending"),
+    enabled: isAdmin,
+  });
+
+  const { data: historyPayments = [], refetch: refetchHistory } = useQuery<WeeklyPayment[]>({
+    queryKey: ["weekly-admin-history"],
+    queryFn: () => apiFetch("/weekly-payments/admin/history"),
+    enabled: isAdmin && showAdminHistory,
+  });
+
   const purchaseMutation = useMutation({
     mutationFn: (items: { productId: number; quantity: number }[]) =>
       apiFetch("/purchases", { method: "POST", body: JSON.stringify({ items }) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: ["purchases"] });
+      queryClient.invalidateQueries({ queryKey: ["weekly-current"] });
       setCart(new Map());
       setShowCart(false);
       setCheckoutConfirm(false);
+    },
+  });
+
+  const markPaidMutation = useMutation({
+    mutationFn: () => apiFetch("/weekly-payments/request", { method: "POST" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["weekly-current"] });
+      setShowMarkPaidConfirm(false);
+    },
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: (id: number) => apiFetch(`/weekly-payments/${id}/approve`, { method: "PATCH" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["weekly-admin-pending"] });
+      queryClient.invalidateQueries({ queryKey: ["weekly-admin-history"] });
     },
   });
 
@@ -111,6 +188,7 @@ export default function TrustbarScreen() {
   };
 
   const addToCart = (product: Product) => {
+    if (currentWeek?.status !== "open") return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setCart(prev => {
       const next = new Map(prev);
@@ -142,8 +220,11 @@ export default function TrustbarScreen() {
     return acc;
   }, {} as Record<string, Product[]>);
 
+  const isWeekLocked = !isAdmin && currentWeek && (currentWeek.status === "pending" || currentWeek.status === "approved");
+
   const renderProduct = ({ item }: { item: Product }) => {
     const cartItem = cart.get(item.id);
+    const locked = isWeekLocked;
     return (
       <View style={[styles.productCard, { backgroundColor: theme.backgroundCard, borderColor: item.isAvailable ? theme.border : theme.borderLight, opacity: item.isAvailable ? 1 : 0.6 }]}>
         <View style={[styles.productEmoji, { backgroundColor: theme.accentLight }]}>
@@ -165,13 +246,10 @@ export default function TrustbarScreen() {
         </View>
         <View style={styles.qtyControl}>
           {isAdmin ? (
-            <Pressable
-              onPress={() => openEdit(item)}
-              style={[styles.editBtn, { backgroundColor: theme.accentLight }]}
-            >
+            <Pressable onPress={() => openEdit(item)} style={[styles.editBtn, { backgroundColor: theme.accentLight }]}>
               <Feather name="edit-2" size={15} color={theme.accent} />
             </Pressable>
-          ) : item.isAvailable ? (
+          ) : item.isAvailable && !locked ? (
             cartItem ? (
               <>
                 <Pressable onPress={() => removeFromCart(item.id)} style={[styles.qtyBtn, { backgroundColor: theme.border }]}>
@@ -198,6 +276,183 @@ export default function TrustbarScreen() {
     ...items.map(p => ({ type: "product" as const, id: `p-${p.id}`, product: p })),
   ]);
 
+  const WeeklyBillSection = () => {
+    if (!currentWeek) return null;
+    const { weekLabel, purchases, totalAmount, status } = currentWeek;
+    const hasNoPurchases = purchases.length === 0;
+
+    const statusColor = status === "approved" ? theme.success : status === "pending" ? theme.warning : theme.accent;
+    const statusBg = status === "approved" ? "#10B98120" : status === "pending" ? "#F59E0B20" : theme.accentLight;
+    const statusText = status === "approved" ? "Betalt ✓" : status === "pending" ? "Afventer godkendelse" : "Åben";
+    const statusIcon = status === "approved" ? "check-circle" : status === "pending" ? "clock" : "circle";
+
+    return (
+      <View style={[styles.billSection, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+        <View style={styles.billHeader}>
+          <View>
+            <Text style={[styles.billTitle, { color: theme.text }]}>Denne uges regning</Text>
+            <Text style={[styles.billWeek, { color: theme.textMuted }]}>{weekLabel}</Text>
+          </View>
+          <View style={[styles.statusPill, { backgroundColor: statusBg }]}>
+            <Feather name={statusIcon as any} size={12} color={statusColor} />
+            <Text style={[styles.statusText, { color: statusColor }]}>{statusText}</Text>
+          </View>
+        </View>
+
+        {hasNoPurchases ? (
+          <Text style={[styles.billEmpty, { color: theme.textMuted }]}>Ingen køb denne uge endnu.</Text>
+        ) : (
+          <>
+            {purchases.map(p => (
+              <View key={p.id} style={[styles.billRow, { borderBottomColor: theme.borderLight }]}>
+                <View style={styles.billRowLeft}>
+                  <Text style={[styles.billRowDate, { color: theme.textMuted }]}>
+                    {new Date(p.createdAt).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
+                  </Text>
+                  <Text style={[styles.billRowItems, { color: theme.text }]}>
+                    {p.items.map(i => `${i.productName} x${i.quantity}`).join(", ")}
+                  </Text>
+                </View>
+                <Text style={[styles.billRowAmount, { color: theme.accent }]}>{p.totalAmount.toFixed(2)} kr.</Text>
+              </View>
+            ))}
+            <View style={styles.billTotal}>
+              <Text style={[styles.billTotalLabel, { color: theme.textSecondary }]}>Total</Text>
+              <Text style={[styles.billTotalAmount, { color: theme.text }]}>{totalAmount.toFixed(2)} kr.</Text>
+            </View>
+          </>
+        )}
+
+        {status === "open" && !hasNoPurchases && (
+          <WecoButton
+            title="Marker som betalt"
+            onPress={() => setShowMarkPaidConfirm(true)}
+            fullWidth
+            style={{ marginTop: 12 }}
+          />
+        )}
+        {status === "pending" && (
+          <View style={[styles.pendingBanner, { backgroundColor: "#FFF7ED" }]}>
+            <Feather name="clock" size={14} color="#F59E0B" />
+            <Text style={styles.pendingBannerText}>Afventer godkendelse fra admin. Du kan ikke foretage nye køb.</Text>
+          </View>
+        )}
+        {status === "approved" && (
+          <View style={[styles.approvedBanner, { backgroundColor: "#ECFDF5" }]}>
+            <Feather name="check-circle" size={14} color="#10B981" />
+            <Text style={styles.approvedBannerText}>Betaling godkendt! En ny uge er startet.</Text>
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  const AdminPaymentsSection = () => {
+    const all = showAdminHistory ? historyPayments : pendingPayments;
+    return (
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: bottomPad + 100 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={false}
+            onRefresh={() => { refetchPending(); refetchHistory(); }}
+            tintColor={theme.accent}
+          />
+        }
+      >
+        <View style={styles.adminPaymentsHeader}>
+          <Pressable
+            onPress={() => setShowAdminHistory(false)}
+            style={[styles.historyTab, { borderBottomColor: !showAdminHistory ? theme.accent : "transparent" }]}
+          >
+            <Text style={[styles.historyTabText, { color: !showAdminHistory ? theme.accent : theme.textMuted }]}>
+              Afventende {pendingPayments.length > 0 ? `(${pendingPayments.length})` : ""}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => { setShowAdminHistory(true); refetchHistory(); }}
+            style={[styles.historyTab, { borderBottomColor: showAdminHistory ? theme.accent : "transparent" }]}
+          >
+            <Text style={[styles.historyTabText, { color: showAdminHistory ? theme.accent : theme.textMuted }]}>Historik</Text>
+          </Pressable>
+        </View>
+
+        {all.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Feather name="inbox" size={40} color={theme.textMuted} />
+            <Text style={[styles.emptyStateText, { color: theme.textMuted }]}>
+              {showAdminHistory ? "Ingen historik endnu" : "Ingen afventende betalinger"}
+            </Text>
+          </View>
+        ) : (
+          all.map(payment => (
+            <View key={payment.id} style={[styles.paymentCard, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+              <Pressable
+                onPress={() => setExpandedWeek(expandedWeek === payment.id ? null : payment.id)}
+                style={styles.paymentCardHeader}
+              >
+                <View style={styles.paymentUserInfo}>
+                  <View style={[styles.paymentAvatar, { backgroundColor: theme.accentLight }]}>
+                    <Text style={[styles.paymentAvatarText, { color: theme.accent }]}>
+                      {(payment.userName ?? "?")[0].toUpperCase()}
+                    </Text>
+                  </View>
+                  <View>
+                    <Text style={[styles.paymentUserName, { color: theme.text }]}>{payment.userName}</Text>
+                    <Text style={[styles.paymentUserEmail, { color: theme.textMuted }]}>{payment.weekLabel}</Text>
+                  </View>
+                </View>
+                <View style={styles.paymentRight}>
+                  <Text style={[styles.paymentAmount, { color: theme.text }]}>{payment.totalAmount.toFixed(2)} kr.</Text>
+                  {payment.status === "pending" && (
+                    <View style={[styles.statusPill, { backgroundColor: "#FFF7ED" }]}>
+                      <Text style={[styles.statusText, { color: "#F59E0B" }]}>Afventer</Text>
+                    </View>
+                  )}
+                  {payment.status === "approved" && (
+                    <View style={[styles.statusPill, { backgroundColor: "#ECFDF5" }]}>
+                      <Text style={[styles.statusText, { color: "#10B981" }]}>Betalt</Text>
+                    </View>
+                  )}
+                </View>
+              </Pressable>
+
+              {expandedWeek === payment.id && (
+                <View style={[styles.paymentDetails, { borderTopColor: theme.borderLight }]}>
+                  {payment.itemsSnapshot.map((snap, idx) => (
+                    <View key={idx} style={[styles.snapRow, { borderBottomColor: theme.borderLight }]}>
+                      <Text style={[styles.snapDate, { color: theme.textMuted }]}>
+                        {new Date(snap.date).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
+                      </Text>
+                      <Text style={[styles.snapItems, { color: theme.text }]}>
+                        {snap.items.map(i => `${i.productName} x${i.quantity}`).join(", ")}
+                      </Text>
+                      <Text style={[styles.snapAmount, { color: theme.accent }]}>{snap.amount.toFixed(2)} kr.</Text>
+                    </View>
+                  ))}
+                  {payment.status === "pending" && (
+                    <WecoButton
+                      title="Godkend betaling"
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        approveMutation.mutate(payment.id);
+                      }}
+                      loading={approveMutation.isPending}
+                      fullWidth
+                      style={{ marginTop: 12 }}
+                    />
+                  )}
+                </View>
+              )}
+            </View>
+          ))
+        )}
+      </ScrollView>
+    );
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Header */}
@@ -208,36 +463,65 @@ export default function TrustbarScreen() {
             {isAdmin ? "Administrer produkter" : "Køb direkte i appen"}
           </Text>
         </View>
-        {!isAdmin && cartCount > 0 && (
-          <Pressable onPress={() => setShowCart(true)} style={[styles.cartBtn, { backgroundColor: theme.primary }]}>
-            <Feather name="shopping-cart" size={18} color="#FFFFFF" />
-            <View style={styles.cartBadge}>
-              <Text style={styles.cartBadgeText}>{cartCount}</Text>
+        <View style={styles.headerRight}>
+          {!isAdmin && cartCount > 0 && !isWeekLocked && (
+            <Pressable onPress={() => setShowCart(true)} style={[styles.cartBtn, { backgroundColor: theme.primary }]}>
+              <Feather name="shopping-cart" size={18} color="#FFFFFF" />
+              <View style={styles.cartBadge}>
+                <Text style={styles.cartBadgeText}>{cartCount}</Text>
+              </View>
+            </Pressable>
+          )}
+          {isAdmin && (
+            <View style={styles.adminHeaderRight}>
+              {pendingPayments.length > 0 && adminTab === "products" && (
+                <Pressable
+                  onPress={() => setAdminTab("payments")}
+                  style={[styles.pendingBadgeBtn, { backgroundColor: "#F59E0B20" }]}
+                >
+                  <Feather name="bell" size={14} color="#F59E0B" />
+                  <Text style={[styles.pendingBadgeText, { color: "#F59E0B" }]}>{pendingPayments.length}</Text>
+                </Pressable>
+              )}
+              <View style={[styles.adminTabSwitch, { backgroundColor: theme.borderLight }]}>
+                <Pressable
+                  onPress={() => setAdminTab("products")}
+                  style={[styles.adminTabBtn, adminTab === "products" && { backgroundColor: theme.backgroundCard }]}
+                >
+                  <Feather name="package" size={14} color={adminTab === "products" ? theme.text : theme.textMuted} />
+                </Pressable>
+                <Pressable
+                  onPress={() => setAdminTab("payments")}
+                  style={[styles.adminTabBtn, adminTab === "payments" && { backgroundColor: theme.backgroundCard }]}
+                >
+                  <Feather name="credit-card" size={14} color={adminTab === "payments" ? theme.text : theme.textMuted} />
+                </Pressable>
+              </View>
             </View>
-          </Pressable>
-        )}
-        {isAdmin && (
-          <View style={[styles.adminBadge, { backgroundColor: "#F59E0B20" }]}>
-            <Feather name="shield" size={12} color="#F59E0B" />
-            <Text style={[styles.adminBadgeText, { color: "#F59E0B" }]}>Admin</Text>
-          </View>
-        )}
+          )}
+        </View>
       </View>
 
-      {/* Products */}
-      <FlatList
-        data={allProducts}
-        keyExtractor={item => item.id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: bottomPad + 100 }}
-        showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch} tintColor={theme.accent} />}
-        renderItem={({ item }) => {
-          if (item.type === "header") {
-            return <Text style={[styles.categoryHeader, { color: theme.textSecondary }]}>{item.title}</Text>;
-          }
-          return renderProduct({ item: (item as any).product });
-        }}
-      />
+      {/* Admin: payment requests */}
+      {isAdmin && adminTab === "payments" ? (
+        <AdminPaymentsSection />
+      ) : (
+        /* Products list */
+        <FlatList
+          data={allProducts}
+          keyExtractor={item => item.id}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: bottomPad + 100 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={isLoading} onRefresh={() => { refetch(); refetchWeek(); }} tintColor={theme.accent} />}
+          renderItem={({ item }) => {
+            if (item.type === "header") {
+              return <Text style={[styles.categoryHeader, { color: theme.textSecondary }]}>{item.title}</Text>;
+            }
+            return renderProduct({ item: (item as any).product });
+          }}
+          ListFooterComponent={!isAdmin ? <WeeklyBillSection /> : null}
+        />
+      )}
 
       {/* Cart sheet */}
       {showCart && (
@@ -292,8 +576,37 @@ export default function TrustbarScreen() {
         </Pressable>
       </Modal>
 
+      {/* Mark as paid confirm modal */}
+      <Modal visible={showMarkPaidConfirm} transparent animationType="fade" onRequestClose={() => setShowMarkPaidConfirm(false)}>
+        <Pressable style={styles.confirmOverlay} onPress={() => setShowMarkPaidConfirm(false)}>
+          <Pressable style={[styles.confirmDialog, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]} onPress={e => e.stopPropagation()}>
+            <View style={[styles.markPaidIcon, { backgroundColor: "#FFF7ED" }]}>
+              <Feather name="send" size={24} color="#F59E0B" />
+            </View>
+            <Text style={[styles.confirmTitle, { color: theme.text }]}>Marker som betalt</Text>
+            <Text style={[styles.markPaidDesc, { color: theme.textSecondary }]}>
+              Du sender ugens køb til godkendelse. Du kan ikke foretage nye køb, før en admin godkender.
+            </Text>
+            {currentWeek && (
+              <View style={[styles.markPaidTotal, { backgroundColor: theme.borderLight }]}>
+                <Text style={[styles.markPaidTotalLabel, { color: theme.textSecondary }]}>Samlet beløb denne uge</Text>
+                <Text style={[styles.markPaidTotalAmount, { color: theme.text }]}>{currentWeek.totalAmount.toFixed(2)} kr.</Text>
+              </View>
+            )}
+            <View style={styles.confirmActions}>
+              <Pressable onPress={() => setShowMarkPaidConfirm(false)} style={[styles.confirmCancelBtn, { borderColor: theme.border }]}>
+                <Text style={[styles.confirmCancelText, { color: theme.textSecondary }]}>Annuller</Text>
+              </Pressable>
+              <Pressable onPress={() => markPaidMutation.mutate()} style={[styles.confirmBuyBtn, { backgroundColor: "#F59E0B" }]}>
+                <Text style={styles.confirmBuyText}>{markPaidMutation.isPending ? "..." : "Send til betaling"}</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* Floating cart button */}
-      {!isAdmin && cartCount > 0 && !showCart && (
+      {!isAdmin && cartCount > 0 && !showCart && !isWeekLocked && (
         <Pressable
           onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); setShowCart(true); }}
           style={[styles.floatingCart, { backgroundColor: theme.primary, bottom: bottomPad + 100 }]}
@@ -312,7 +625,6 @@ export default function TrustbarScreen() {
           <Pressable style={[styles.editSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
             <View style={styles.cartHandle} />
             <Text style={[styles.editTitle, { color: theme.text }]}>Rediger produkt</Text>
-
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Navn</Text>
               <TextInput
@@ -323,7 +635,6 @@ export default function TrustbarScreen() {
                 placeholderTextColor={theme.textMuted}
               />
             </View>
-
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Pris (kr.)</Text>
               <TextInput
@@ -335,7 +646,6 @@ export default function TrustbarScreen() {
                 keyboardType="decimal-pad"
               />
             </View>
-
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Beskrivelse</Text>
               <TextInput
@@ -346,7 +656,6 @@ export default function TrustbarScreen() {
                 placeholderTextColor={theme.textMuted}
               />
             </View>
-
             <View style={[styles.availableRow, { borderColor: theme.border }]}>
               <View>
                 <Text style={[styles.availableLabel, { color: theme.text }]}>Tilgængeligt</Text>
@@ -359,7 +668,6 @@ export default function TrustbarScreen() {
                 thumbColor="#FFFFFF"
               />
             </View>
-
             <WecoButton title="Gem ændringer" onPress={saveEdit} loading={editMutation.isPending} fullWidth size="lg" style={{ marginTop: 8 }} />
           </Pressable>
         </Pressable>
@@ -371,17 +679,17 @@ export default function TrustbarScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
-    paddingHorizontal: 24,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-end",
+    paddingHorizontal: 24, paddingBottom: 16, borderBottomWidth: 1,
+    flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end",
   },
   headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold" },
   headerSub: { fontSize: 14, fontFamily: "Inter_400Regular", marginTop: 2 },
-  adminBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20 },
-  adminBadgeText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: 8 },
+  adminHeaderRight: { flexDirection: "row", alignItems: "center", gap: 8 },
+  adminTabSwitch: { flexDirection: "row", borderRadius: 10, padding: 3, gap: 2 },
+  adminTabBtn: { padding: 7, borderRadius: 8 },
+  pendingBadgeBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20 },
+  pendingBadgeText: { fontSize: 13, fontFamily: "Inter_700Bold" },
   cartBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   cartBadge: {
     position: "absolute", top: -4, right: -4,
@@ -411,6 +719,60 @@ const styles = StyleSheet.create({
   qtyText: { fontSize: 16, fontFamily: "Inter_700Bold", minWidth: 20, textAlign: "center" },
   addBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   editBtn: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  // Weekly bill
+  billSection: {
+    borderRadius: 16, borderWidth: 1, padding: 16, marginTop: 24, marginBottom: 8,
+    shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
+  },
+  billHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14 },
+  billTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },
+  billWeek: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
+  billEmpty: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", paddingVertical: 12 },
+  billRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, gap: 8 },
+  billRowLeft: { flex: 1 },
+  billRowDate: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  billRowItems: { fontSize: 13, fontFamily: "Inter_500Medium", marginTop: 1 },
+  billRowAmount: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  billTotal: { flexDirection: "row", justifyContent: "space-between", paddingTop: 12, marginTop: 4 },
+  billTotalLabel: { fontSize: 15, fontFamily: "Inter_500Medium" },
+  billTotalAmount: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  statusPill: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  statusText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  pendingBanner: {
+    flexDirection: "row", alignItems: "center", gap: 8,
+    padding: 12, borderRadius: 10, marginTop: 12,
+  },
+  pendingBannerText: { flex: 1, fontSize: 13, fontFamily: "Inter_400Regular", color: "#92400E" },
+  approvedBanner: {
+    flexDirection: "row", alignItems: "center", gap: 8,
+    padding: 12, borderRadius: 10, marginTop: 12,
+  },
+  approvedBannerText: { flex: 1, fontSize: 13, fontFamily: "Inter_400Regular", color: "#065F46" },
+  // Admin payments
+  adminPaymentsHeader: { flexDirection: "row", borderBottomWidth: 1, marginBottom: 16, borderBottomColor: "#E5E7EB" },
+  historyTab: { flex: 1, paddingBottom: 12, alignItems: "center", borderBottomWidth: 2 },
+  historyTabText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  emptyState: { alignItems: "center", paddingTop: 60, gap: 12 },
+  emptyStateText: { fontSize: 15, fontFamily: "Inter_400Regular" },
+  paymentCard: {
+    borderRadius: 14, borderWidth: 1, marginBottom: 10,
+    overflow: "hidden",
+    shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
+  },
+  paymentCardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 14 },
+  paymentUserInfo: { flexDirection: "row", alignItems: "center", gap: 10 },
+  paymentAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
+  paymentAvatarText: { fontSize: 16, fontFamily: "Inter_700Bold" },
+  paymentUserName: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  paymentUserEmail: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 1 },
+  paymentRight: { alignItems: "flex-end", gap: 4 },
+  paymentAmount: { fontSize: 16, fontFamily: "Inter_700Bold" },
+  paymentDetails: { padding: 14, borderTopWidth: 1 },
+  snapRow: { paddingVertical: 8, borderBottomWidth: 1 },
+  snapDate: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  snapItems: { fontSize: 13, fontFamily: "Inter_500Medium", marginTop: 1 },
+  snapAmount: { fontSize: 13, fontFamily: "Inter_700Bold", marginTop: 2 },
+  // Cart & checkout
   overlay: {
     position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
     backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end",
@@ -462,4 +824,9 @@ const styles = StyleSheet.create({
   confirmCancelText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   confirmBuyBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, backgroundColor: "#1A2744", alignItems: "center" },
   confirmBuyText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" },
+  markPaidIcon: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", marginBottom: 12, alignSelf: "center" },
+  markPaidDesc: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20, marginBottom: 16, textAlign: "center" },
+  markPaidTotal: { borderRadius: 12, padding: 14, marginBottom: 20 },
+  markPaidTotalLabel: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center" },
+  markPaidTotalAmount: { fontSize: 24, fontFamily: "Inter_700Bold", textAlign: "center", marginTop: 4 },
 });

@@ -9,6 +9,7 @@ import bookingsRouter from "./bookings.js";
 import postsRouter from "./posts.js";
 import eventsRouter from "./events.js";
 import { companiesRouter, documentsRouter } from "./companies.js";
+import weeklyPaymentsRouter from "./weekly-payments.js";
 
 const router: IRouter = Router();
 
@@ -17,6 +18,7 @@ router.use("/auth", authRouter);
 router.use("/users", usersRouter);
 router.use("/products", productsRouter);
 router.use("/purchases", purchasesRouter);
+router.use("/weekly-payments", weeklyPaymentsRouter);
 router.use("/rooms", roomsRouter);
 router.use("/bookings", bookingsRouter);
 router.use("/posts", postsRouter);

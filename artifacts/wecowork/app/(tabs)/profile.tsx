@@ -100,6 +100,12 @@ export default function ProfileScreen() {
     queryFn: () => apiFetch("/purchases"),
   });
 
+  const { data: paymentHistory = [] } = useQuery<any[]>({
+    queryKey: ["weekly-history"],
+    queryFn: () => apiFetch("/weekly-payments/history"),
+    enabled: user?.role !== "admin",
+  });
+
   const initials = user?.name?.split(" ").map(n => n[0]).slice(0, 2).join("").toUpperCase() ?? "?";
 
   const handleSave = async () => {
@@ -296,6 +302,32 @@ export default function ProfileScreen() {
                   </Text>
                 </View>
               ))}
+            </View>
+          </>
+        )}
+
+        {/* Payment history */}
+        {user?.role !== "admin" && paymentHistory.length > 0 && (
+          <>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Betalingshistorik</Text>
+            <View style={[styles.card, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+              {paymentHistory.slice(0, 5).map((p: any) => {
+                const isPaid = p.status === "approved";
+                return (
+                  <View key={p.id} style={[styles.payHistRow, { borderBottomColor: theme.borderLight }]}>
+                    <View style={[styles.payHistIcon, { backgroundColor: isPaid ? "#ECFDF5" : "#FFF7ED" }]}>
+                      <Feather name={isPaid ? "check-circle" : "clock"} size={15} color={isPaid ? "#10B981" : "#F59E0B"} />
+                    </View>
+                    <View style={styles.payHistInfo}>
+                      <Text style={[styles.payHistWeek, { color: theme.text }]}>{p.weekLabel}</Text>
+                      <Text style={[styles.payHistStatus, { color: isPaid ? "#10B981" : "#F59E0B" }]}>
+                        {isPaid ? "Betalt" : "Afventer"}
+                      </Text>
+                    </View>
+                    <Text style={[styles.payHistAmount, { color: theme.text }]}>{Number(p.totalAmount).toFixed(2)} kr.</Text>
+                  </View>
+                );
+              })}
             </View>
           </>
         )}
@@ -583,4 +615,10 @@ const styles = StyleSheet.create({
   addCompanyInput: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 12 },
   addCompanyTextInput: { flex: 1, fontSize: 15, fontFamily: "Inter_400Regular" },
   addCompanyTextArea: { borderRadius: 12, borderWidth: 1, padding: 12, minHeight: 80 },
+  payHistRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderBottomWidth: 1 },
+  payHistIcon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  payHistInfo: { flex: 1 },
+  payHistWeek: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  payHistStatus: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 1 },
+  payHistAmount: { fontSize: 15, fontFamily: "Inter_700Bold" },
 });
