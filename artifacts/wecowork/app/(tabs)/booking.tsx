@@ -47,7 +47,13 @@ interface Booking {
   createdAt: string;
 }
 
-const HOURS = Array.from({ length: 14 }, (_, i) => i + 7); // 07-20
+const SLOTS = Array.from({ length: 27 }, (_, i) => 7 + i * 0.5); // 07:00–20:00 i halvtimes-trin
+
+function formatSlot(slot: number): string {
+  const h = Math.floor(slot);
+  const m = slot % 1 === 0 ? "00" : "30";
+  return `${String(h).padStart(2, "0")}:${m}`;
+}
 
 function RoomCard({ room, onBook }: { room: Room; onBook: () => void }) {
   const colorScheme = useColorScheme();
@@ -151,7 +157,7 @@ export default function BookingScreen() {
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
   const [bookingTitle, setBookingTitle] = useState("");
   const [startHour, setStartHour] = useState(9);
-  const [endHour, setEndHour] = useState(10);
+  const [endHour, setEndHour] = useState(9.5);
   const [activeTab, setActiveTab] = useState<"rooms" | "mybookings">("rooms");
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
 
@@ -203,9 +209,9 @@ export default function BookingScreen() {
       return;
     }
     const start = new Date(selectedDate);
-    start.setHours(startHour, 0, 0, 0);
+    start.setHours(Math.floor(startHour), startHour % 1 === 0 ? 0 : 30, 0, 0);
     const end = new Date(selectedDate);
-    end.setHours(endHour, 0, 0, 0);
+    end.setHours(Math.floor(endHour), endHour % 1 === 0 ? 0 : 30, 0, 0);
     if (end <= start) {
       Alert.alert("Fejl", "Sluttid skal være efter starttid");
       return;
@@ -380,13 +386,13 @@ export default function BookingScreen() {
                 <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Start</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 48 }}>
                   <View style={{ flexDirection: "row", gap: 6 }}>
-                    {HOURS.map(h => (
+                    {SLOTS.map(h => (
                       <Pressable
                         key={h}
-                        onPress={() => { Haptics.selectionAsync(); setStartHour(h); if (endHour <= h) setEndHour(h + 1); }}
+                        onPress={() => { Haptics.selectionAsync(); setStartHour(h); if (endHour <= h) setEndHour(h + 0.5); }}
                         style={[styles.hourBtn, { backgroundColor: startHour === h ? theme.primary : theme.backgroundSecondary }]}
                       >
-                        <Text style={[styles.hourText, { color: startHour === h ? "#FFFFFF" : theme.text }]}>{h}:00</Text>
+                        <Text style={[styles.hourText, { color: startHour === h ? "#FFFFFF" : theme.text }]}>{formatSlot(h)}</Text>
                       </Pressable>
                     ))}
                   </View>
@@ -399,13 +405,13 @@ export default function BookingScreen() {
                 <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Slut</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 48 }}>
                   <View style={{ flexDirection: "row", gap: 6 }}>
-                    {HOURS.filter(h => h > startHour).map(h => (
+                    {SLOTS.filter(h => h > startHour).map(h => (
                       <Pressable
                         key={h}
                         onPress={() => { Haptics.selectionAsync(); setEndHour(h); }}
                         style={[styles.hourBtn, { backgroundColor: endHour === h ? theme.primary : theme.backgroundSecondary }]}
                       >
-                        <Text style={[styles.hourText, { color: endHour === h ? "#FFFFFF" : theme.text }]}>{h}:00</Text>
+                        <Text style={[styles.hourText, { color: endHour === h ? "#FFFFFF" : theme.text }]}>{formatSlot(h)}</Text>
                       </Pressable>
                     ))}
                   </View>

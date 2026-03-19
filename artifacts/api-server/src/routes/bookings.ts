@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { bookingsTable, roomsTable, usersTable } from "@workspace/db/schema";
-import { eq, and, or, lte, gte } from "drizzle-orm";
+import { eq, and, lt, gt, lte, gte } from "drizzle-orm";
 import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
 
 const router: IRouter = Router();
@@ -53,16 +53,13 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
   const start = new Date(startTime);
   const end = new Date(endTime);
 
-  // Check for conflicts
+  // Check for conflicts — back-to-back bookings are allowed (strict inequalities)
   const conflicts = await db.select().from(bookingsTable).where(
     and(
       eq(bookingsTable.roomId, roomId),
       eq(bookingsTable.status, "confirmed"),
-      or(
-        and(gte(bookingsTable.startTime, start), lte(bookingsTable.startTime, end)),
-        and(gte(bookingsTable.endTime, start), lte(bookingsTable.endTime, end)),
-        and(lte(bookingsTable.startTime, start), gte(bookingsTable.endTime, end)),
-      )
+      lt(bookingsTable.startTime, end),
+      gt(bookingsTable.endTime, start),
     )
   );
 
