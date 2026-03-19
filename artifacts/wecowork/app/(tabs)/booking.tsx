@@ -4,8 +4,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Alert,
+  Animated,
   FlatList,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   RefreshControl,
@@ -281,124 +283,149 @@ function DrumRollTimePicker({
   hourValues: number[];
   theme: ThemeType;
 }) {
-  const initHour = Math.floor(value);
-  const initMinute = Math.round((value % 1) * 60);
-  const initHourIdx = Math.max(0, hourValues.indexOf(initHour));
-  const initMinuteIdx = Math.max(0, DRUM_MINUTES.indexOf(initMinute));
+  const initHourIdx = Math.max(0, hourValues.indexOf(Math.floor(value)));
+  const initMinuteIdx = Math.max(0, DRUM_MINUTES.indexOf(Math.round((value % 1) * 60)));
 
-  const hourRef = useRef<ScrollView>(null);
-  const minuteRef = useRef<ScrollView>(null);
-  const curHour = useRef(initHour);
-  const curMinute = useRef(initMinute);
-  const hourScrollY = useRef(initHourIdx * DRUM_ROW_HEIGHT);
-  const minuteScrollY = useRef(initMinuteIdx * DRUM_ROW_HEIGHT);
-  const commitTimer = useRef<ReturnType<typeof setTimeout>>();
+  // Stable refs for PanResponder closures
+  const hourValuesRef = useRef(hourValues);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => { hourValuesRef.current = hourValues; }, [hourValues]);
+  useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
 
-  // Live scroll tracking for real-time visual highlight
-  const [hourCenterY, setHourCenterY] = useState(initHourIdx * DRUM_ROW_HEIGHT);
-  const [minuteCenterY, setMinuteCenterY] = useState(initMinuteIdx * DRUM_ROW_HEIGHT);
+  // Hour state + ref pair (ref so PanResponder sees current value)
+  const hourIdxRef = useRef(initHourIdx);
+  const minuteIdxRef = useRef(initMinuteIdx);
+  const [hourIdx, setHourIdxRaw] = useState(initHourIdx);
+  const [minuteIdx, setMinuteIdxRaw] = useState(initMinuteIdx);
 
-  // Sync scroll position when value changes externally (e.g. tap on timeline)
+  const setHourIdx = (i: number) => {
+    const c = Math.max(0, Math.min(i, hourValuesRef.current.length - 1));
+    hourIdxRef.current = c;
+    setHourIdxRaw(c);
+  };
+  const setMinuteIdx = (i: number) => {
+    const c = Math.max(0, Math.min(i, DRUM_MINUTES.length - 1));
+    minuteIdxRef.current = c;
+    setMinuteIdxRaw(c);
+  };
+
+  // Sync when value changes externally (e.g. timeline tap)
   const prevValue = useRef(value);
   useEffect(() => {
     if (prevValue.current === value) return;
     prevValue.current = value;
-    const h = Math.floor(value);
-    const m = Math.round((value % 1) * 60);
-    curHour.current = h;
-    curMinute.current = m;
-    const hIdx = Math.max(0, hourValues.indexOf(h));
-    const mIdx = Math.max(0, DRUM_MINUTES.indexOf(m));
-    const hY = hIdx * DRUM_ROW_HEIGHT;
-    const mY = mIdx * DRUM_ROW_HEIGHT;
-    hourScrollY.current = hY;
-    minuteScrollY.current = mY;
-    setHourCenterY(hY);
-    setMinuteCenterY(mY);
-    const t = setTimeout(() => {
-      hourRef.current?.scrollTo({ y: hY, animated: false });
-      minuteRef.current?.scrollTo({ y: mY, animated: false });
-    }, 30);
-    return () => clearTimeout(t);
+    setHourIdx(Math.max(0, hourValuesRef.current.indexOf(Math.floor(value))));
+    setMinuteIdx(Math.max(0, DRUM_MINUTES.indexOf(Math.round((value % 1) * 60))));
   }, [value]);
 
-  // Initial scroll on mount
-  useEffect(() => {
-    const hY = initHourIdx * DRUM_ROW_HEIGHT;
-    const mY = initMinuteIdx * DRUM_ROW_HEIGHT;
-    const t = setTimeout(() => {
-      hourRef.current?.scrollTo({ y: hY, animated: false });
-      minuteRef.current?.scrollTo({ y: mY, animated: false });
-    }, 30);
-    return () => clearTimeout(t);
-  }, []);
+  // Drag state for live visual feedback during pan
+  const hourDragStart = useRef(initHourIdx);
+  const minuteDragStart = useRef(initMinuteIdx);
+  const [hourDragDelta, setHourDragDelta] = useState(0);
+  const [minuteDragDelta, setMinuteDragDelta] = useState(0);
 
-  const selectHour = (h: number, scrollY?: number) => {
-    if (commitTimer.current) clearTimeout(commitTimer.current);
-    const hIdx = hourValues.indexOf(h);
-    if (hIdx < 0) return;
-    const y = hIdx * DRUM_ROW_HEIGHT;
-    hourScrollY.current = y;
-    setHourCenterY(y);
-    curHour.current = h;
-    hourRef.current?.scrollTo({ y, animated: scrollY === undefined });
-    onChange(curHour.current + curMinute.current / 60);
-  };
+  const hourPan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gs) => Math.abs(gs.dy) > 4,
+      onPanResponderGrant: () => {
+        hourDragStart.current = hourIdxRef.current;
+        setHourDragDelta(0);
+      },
+      onPanResponderMove: (_, gs) => {
+        setHourDragDelta(gs.dy);
+      },
+      onPanResponderRelease: (_, gs) => {
+        const steps = -Math.round(gs.dy / DRUM_ROW_HEIGHT);
+        const newIdx = Math.max(0, Math.min(hourDragStart.current + steps, hourValuesRef.current.length - 1));
+        setHourDragDelta(0);
+        setHourIdx(newIdx);
+        Haptics.selectionAsync();
+        onChangeRef.current(hourValuesRef.current[newIdx] + DRUM_MINUTES[minuteIdxRef.current] / 60);
+      },
+      onPanResponderTerminate: () => setHourDragDelta(0),
+    })
+  ).current;
 
-  const selectMinute = (m: number) => {
-    if (commitTimer.current) clearTimeout(commitTimer.current);
-    const mIdx = DRUM_MINUTES.indexOf(m);
-    if (mIdx < 0) return;
-    const y = mIdx * DRUM_ROW_HEIGHT;
-    minuteScrollY.current = y;
-    setMinuteCenterY(y);
-    curMinute.current = m;
-    minuteRef.current?.scrollTo({ y, animated: true });
-    onChange(curHour.current + m / 60);
-  };
+  const minutePan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gs) => Math.abs(gs.dy) > 4,
+      onPanResponderGrant: () => {
+        minuteDragStart.current = minuteIdxRef.current;
+        setMinuteDragDelta(0);
+      },
+      onPanResponderMove: (_, gs) => {
+        setMinuteDragDelta(gs.dy);
+      },
+      onPanResponderRelease: (_, gs) => {
+        const steps = -Math.round(gs.dy / DRUM_ROW_HEIGHT);
+        const newIdx = Math.max(0, Math.min(minuteDragStart.current + steps, DRUM_MINUTES.length - 1));
+        setMinuteDragDelta(0);
+        setMinuteIdx(newIdx);
+        Haptics.selectionAsync();
+        onChangeRef.current(hourValuesRef.current[hourIdxRef.current] + DRUM_MINUTES[newIdx] / 60);
+      },
+      onPanResponderTerminate: () => setMinuteDragDelta(0),
+    })
+  ).current;
 
-  const commit = () => {
-    const hIdx = Math.round(hourScrollY.current / DRUM_ROW_HEIGHT);
-    const mIdx = Math.round(minuteScrollY.current / DRUM_ROW_HEIGHT);
-    const hClamped = Math.max(0, Math.min(hIdx, hourValues.length - 1));
-    const mClamped = Math.max(0, Math.min(mIdx, DRUM_MINUTES.length - 1));
-    const h = hourValues[hClamped];
-    const m = DRUM_MINUTES[mClamped];
-    curHour.current = h;
-    curMinute.current = m;
-    const hY = hClamped * DRUM_ROW_HEIGHT;
-    const mY = mClamped * DRUM_ROW_HEIGHT;
-    hourScrollY.current = hY;
-    minuteScrollY.current = mY;
-    setHourCenterY(hY);
-    setMinuteCenterY(mY);
-    hourRef.current?.scrollTo({ y: hY, animated: true });
-    minuteRef.current?.scrollTo({ y: mY, animated: true });
-    onChange(h + m / 60);
-  };
-
-  const schedule = () => {
-    if (commitTimer.current) clearTimeout(commitTimer.current);
-    commitTimer.current = setTimeout(commit, 150);
-  };
-
+  const half = Math.floor(DRUM_VISIBLE / 2);
   const pad = (DRUM_HEIGHT - DRUM_ROW_HEIGHT) / 2;
   const bg = theme.backgroundCard;
 
-  // Compute which hour/minute index is currently "centered"
-  const centeredHourIdx = Math.round(hourCenterY / DRUM_ROW_HEIGHT);
-  const centeredMinuteIdx = Math.round(minuteCenterY / DRUM_ROW_HEIGHT);
+  // During drag, compute which index appears at center
+  const hourDisplayIdx = Math.max(0, Math.min(
+    hourIdx - Math.round(hourDragDelta / DRUM_ROW_HEIGHT),
+    hourValuesRef.current.length - 1
+  ));
+  const minuteDisplayIdx = Math.max(0, Math.min(
+    minuteIdx - Math.round(minuteDragDelta / DRUM_ROW_HEIGHT),
+    DRUM_MINUTES.length - 1
+  ));
+
+  const renderColumn = (
+    values: number[],
+    displayIdx: number,
+    panHandlers: object,
+    onTap: (idx: number) => void
+  ) => (
+    <View style={{ flex: 1, height: DRUM_HEIGHT }} {...panHandlers}>
+      {Array.from({ length: DRUM_VISIBLE }, (_, i) => i - half).map(offset => {
+        const itemIdx = displayIdx + offset;
+        const isCenter = offset === 0;
+        const isValid = itemIdx >= 0 && itemIdx < values.length;
+        const absOff = Math.abs(offset);
+        return (
+          <Pressable
+            key={offset}
+            onPress={() => { if (isValid) { onTap(itemIdx); } }}
+            style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}
+          >
+            <Text style={{
+              fontSize: isCenter ? 24 : 18,
+              fontFamily: isCenter ? "Inter_700Bold" : "Inter_400Regular",
+              color: theme.text,
+              opacity: isCenter ? 1 : (absOff === 1 ? 0.4 : 0.15),
+            }}>
+              {isValid ? String(values[itemIdx]).padStart(2, "0") : ""}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 
   return (
     <View style={{ height: DRUM_HEIGHT, overflow: "hidden", position: "relative" }}>
-      {/* Selection highlight capsule */}
+      {/* Grey highlight capsule — always at center */}
       <View
         pointerEvents="none"
         style={{
           position: "absolute",
           top: pad,
-          left: 6,
-          right: 6,
+          left: 4,
+          right: 4,
           height: DRUM_ROW_HEIGHT,
           backgroundColor: theme.backgroundSecondary,
           borderRadius: 10,
@@ -407,94 +434,30 @@ function DrumRollTimePicker({
       />
       {/* Top fade */}
       <LinearGradient
-        colors={[bg + "FF", bg + "00"] as [string, string]}
+        colors={[bg, "transparent"] as [string, string]}
         pointerEvents="none"
-        style={{ position: "absolute", top: 0, left: 0, right: 0, height: pad + 8, zIndex: 3 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, height: pad, zIndex: 3 }}
       />
       {/* Bottom fade */}
       <LinearGradient
-        colors={[bg + "00", bg + "FF"] as [string, string]}
+        colors={["transparent", bg] as [string, string]}
         pointerEvents="none"
-        style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: pad + 8, zIndex: 3 }}
+        style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: pad, zIndex: 3 }}
       />
 
       <View style={{ flexDirection: "row", height: DRUM_HEIGHT }}>
-        {/* Hours */}
-        <ScrollView
-          ref={hourRef}
-          style={{ flex: 1 }}
-          showsVerticalScrollIndicator={false}
-          snapToInterval={DRUM_ROW_HEIGHT}
-          decelerationRate="fast"
-          nestedScrollEnabled
-          scrollEventThrottle={16}
-          onScroll={e => {
-            const y = e.nativeEvent.contentOffset.y;
-            hourScrollY.current = y;
-            setHourCenterY(y);
-            schedule();
-          }}
-          onMomentumScrollEnd={commit}
-          onScrollEndDrag={schedule}
-          contentContainerStyle={{ paddingVertical: pad }}
-        >
-          {hourValues.map((h, idx) => {
-            const isCentered = idx === centeredHourIdx;
-            return (
-              <Pressable key={h} onPress={() => selectHour(h)} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
-                <Text style={{
-                  fontSize: isCentered ? 24 : 18,
-                  fontFamily: isCentered ? "Inter_700Bold" : "Inter_400Regular",
-                  color: isCentered ? theme.text : theme.textMuted,
-                  opacity: isCentered ? 1 : 0.45,
-                }}>
-                  {String(h).padStart(2, "0")}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
+        {renderColumn(
+          hourValues, hourDisplayIdx, hourPan.panHandlers,
+          (idx) => { setHourIdx(idx); Haptics.selectionAsync(); onChange(hourValues[idx] + DRUM_MINUTES[minuteIdxRef.current] / 60); }
+        )}
         {/* Colon */}
         <View style={{ width: 20, justifyContent: "center", alignItems: "center" }}>
           <Text style={{ fontSize: 22, fontFamily: "Inter_700Bold", color: theme.text }}>:</Text>
         </View>
-
-        {/* Minutes */}
-        <ScrollView
-          ref={minuteRef}
-          style={{ flex: 1 }}
-          showsVerticalScrollIndicator={false}
-          snapToInterval={DRUM_ROW_HEIGHT}
-          decelerationRate="fast"
-          nestedScrollEnabled
-          scrollEventThrottle={16}
-          onScroll={e => {
-            const y = e.nativeEvent.contentOffset.y;
-            minuteScrollY.current = y;
-            setMinuteCenterY(y);
-            schedule();
-          }}
-          onMomentumScrollEnd={commit}
-          onScrollEndDrag={schedule}
-          contentContainerStyle={{ paddingVertical: pad }}
-        >
-          {DRUM_MINUTES.map((m, idx) => {
-            const isCentered = idx === centeredMinuteIdx;
-            return (
-              <Pressable key={m} onPress={() => selectMinute(m)} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
-                <Text style={{
-                  fontSize: isCentered ? 24 : 18,
-                  fontFamily: isCentered ? "Inter_700Bold" : "Inter_400Regular",
-                  color: isCentered ? theme.text : theme.textMuted,
-                  opacity: isCentered ? 1 : 0.45,
-                }}>
-                  {String(m).padStart(2, "0")}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        {renderColumn(
+          DRUM_MINUTES, minuteDisplayIdx, minutePan.panHandlers,
+          (idx) => { setMinuteIdx(idx); Haptics.selectionAsync(); onChange(hourValuesRef.current[hourIdxRef.current] + DRUM_MINUTES[idx] / 60); }
+        )}
       </View>
     </View>
   );
