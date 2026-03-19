@@ -264,6 +264,126 @@ function BookingItem({ booking, onCancel, canDelete }: { booking: Booking; onCan
   );
 }
 
+const DRUM_ROW_HEIGHT = 44;
+const DRUM_VISIBLE = 5;
+const DRUM_HEIGHT = DRUM_ROW_HEIGHT * DRUM_VISIBLE;
+const DRUM_MINUTES = [0, 30];
+
+function DrumRollTimePicker({
+  value,
+  onChange,
+  hourValues,
+  theme,
+}: {
+  value: number;
+  onChange: (h: number) => void;
+  hourValues: number[];
+  theme: ThemeType;
+}) {
+  const selHour = Math.floor(value);
+  const selMinute = Math.round((value % 1) * 60);
+
+  const hourRef = useRef<ScrollView>(null);
+  const minuteRef = useRef<ScrollView>(null);
+  const curHour = useRef(selHour);
+  const curMinute = useRef(selMinute);
+
+  useEffect(() => {
+    curHour.current = selHour;
+    curMinute.current = selMinute;
+    const hIdx = hourValues.indexOf(selHour);
+    const mIdx = DRUM_MINUTES.indexOf(selMinute);
+    const t = setTimeout(() => {
+      if (hIdx >= 0) hourRef.current?.scrollTo({ y: hIdx * DRUM_ROW_HEIGHT, animated: false });
+      if (mIdx >= 0) minuteRef.current?.scrollTo({ y: mIdx * DRUM_ROW_HEIGHT, animated: false });
+    }, 50);
+    return () => clearTimeout(t);
+  }, [value]);
+
+  const handleScroll = (offsetY: number, col: "h" | "m") => {
+    const idx = Math.round(offsetY / DRUM_ROW_HEIGHT);
+    if (col === "h") {
+      const clamped = Math.max(0, Math.min(idx, hourValues.length - 1));
+      curHour.current = hourValues[clamped];
+    } else {
+      const clamped = Math.max(0, Math.min(idx, DRUM_MINUTES.length - 1));
+      curMinute.current = DRUM_MINUTES[clamped];
+    }
+    onChange(curHour.current + curMinute.current / 60);
+  };
+
+  const scrollHandler = (col: "h" | "m") => (e: { nativeEvent: { contentOffset: { y: number } } }) =>
+    handleScroll(e.nativeEvent.contentOffset.y, col);
+
+  const pad = (DRUM_HEIGHT - DRUM_ROW_HEIGHT) / 2;
+
+  return (
+    <View style={{ height: DRUM_HEIGHT, overflow: "hidden", position: "relative" }}>
+      {/* Selection highlight bar */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: pad,
+          left: 0,
+          right: 0,
+          height: DRUM_ROW_HEIGHT,
+          backgroundColor: theme.backgroundSecondary,
+          borderRadius: 12,
+          zIndex: 2,
+        }}
+      />
+
+      <View style={{ flexDirection: "row", height: DRUM_HEIGHT }}>
+        {/* Hours */}
+        <ScrollView
+          ref={hourRef}
+          style={{ flex: 1 }}
+          showsVerticalScrollIndicator={false}
+          snapToInterval={DRUM_ROW_HEIGHT}
+          decelerationRate="fast"
+          onMomentumScrollEnd={scrollHandler("h")}
+          onScrollEndDrag={scrollHandler("h")}
+          contentContainerStyle={{ paddingVertical: pad }}
+        >
+          {hourValues.map(h => (
+            <View key={h} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
+              <Text style={{ fontSize: 22, fontFamily: "Inter_600SemiBold", color: theme.text }}>
+                {String(h).padStart(2, "0")}
+              </Text>
+            </View>
+          ))}
+        </ScrollView>
+
+        {/* Colon */}
+        <View style={{ width: 24, justifyContent: "center", alignItems: "center" }}>
+          <Text style={{ fontSize: 22, fontFamily: "Inter_700Bold", color: theme.text }}>:</Text>
+        </View>
+
+        {/* Minutes */}
+        <ScrollView
+          ref={minuteRef}
+          style={{ flex: 1 }}
+          showsVerticalScrollIndicator={false}
+          snapToInterval={DRUM_ROW_HEIGHT}
+          decelerationRate="fast"
+          onMomentumScrollEnd={scrollHandler("m")}
+          onScrollEndDrag={scrollHandler("m")}
+          contentContainerStyle={{ paddingVertical: pad }}
+        >
+          {DRUM_MINUTES.map(m => (
+            <View key={m} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
+              <Text style={{ fontSize: 22, fontFamily: "Inter_600SemiBold", color: theme.text }}>
+                {String(m).padStart(2, "0")}
+              </Text>
+            </View>
+          ))}
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
 export default function BookingScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? "light"];
@@ -284,18 +404,9 @@ export default function BookingScreen() {
   const [endHour, setEndHour] = useState(9.5);
   const [activeTab, setActiveTab] = useState<"rooms" | "mybookings">("rooms");
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
-  const startScrollRef = useRef<ScrollView>(null);
 
-  useEffect(() => {
-    if (!showBookModal) return;
-    const idx = (startHour - TIMELINE_START) * 2;
-    const HOUR_BTN_WIDTH = 60;
-    const scrollX = Math.max(0, idx * HOUR_BTN_WIDTH - 90);
-    const t = setTimeout(() => {
-      startScrollRef.current?.scrollTo({ x: scrollX, animated: false });
-    }, 80);
-    return () => clearTimeout(t);
-  }, [showBookModal, startHour]);
+  const START_HOURS = Array.from({ length: TIMELINE_END - TIMELINE_START }, (_, i) => TIMELINE_START + i);
+  const END_HOURS = Array.from({ length: TIMELINE_END - TIMELINE_START + 1 }, (_, i) => TIMELINE_START + i);
 
   const { data: rooms = [], isLoading: roomsLoading } = useQuery<Room[]>({
     queryKey: ["rooms"],
@@ -603,41 +714,32 @@ export default function BookingScreen() {
               />
             </View>
 
-            <View style={styles.timeRow}>
-              <View style={styles.timeGroup}>
-                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Start</Text>
-                <ScrollView ref={startScrollRef} horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 48 }}>
-                  <View style={{ flexDirection: "row", gap: 6 }}>
-                    {SLOTS.slice(0, -1).map(h => (
-                      <Pressable
-                        key={h}
-                        onPress={() => { Haptics.selectionAsync(); setStartHour(h); if (endHour <= h) setEndHour(h + 0.5); }}
-                        style={[styles.hourBtn, { backgroundColor: startHour === h ? theme.primary : theme.backgroundSecondary }]}
-                      >
-                        <Text style={[styles.hourText, { color: startHour === h ? "#FFFFFF" : theme.text }]}>{formatSlot(h)}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </ScrollView>
+            <View style={{ flexDirection: "row", gap: 12, marginBottom: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary, marginBottom: 6 }]}>Start</Text>
+                <DrumRollTimePicker
+                  value={startHour}
+                  onChange={h => {
+                    Haptics.selectionAsync();
+                    setStartHour(h);
+                    if (endHour <= h) setEndHour(h + 0.5);
+                  }}
+                  hourValues={START_HOURS}
+                  theme={theme}
+                />
               </View>
-            </View>
-
-            <View style={styles.timeRow}>
-              <View style={styles.timeGroup}>
-                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Slut</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 48 }}>
-                  <View style={{ flexDirection: "row", gap: 6 }}>
-                    {SLOTS.filter(h => h > startHour).map(h => (
-                      <Pressable
-                        key={h}
-                        onPress={() => { Haptics.selectionAsync(); setEndHour(h); }}
-                        style={[styles.hourBtn, { backgroundColor: endHour === h ? theme.primary : theme.backgroundSecondary }]}
-                      >
-                        <Text style={[styles.hourText, { color: endHour === h ? "#FFFFFF" : theme.text }]}>{formatSlot(h)}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </ScrollView>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary, marginBottom: 6 }]}>Slut</Text>
+                <DrumRollTimePicker
+                  value={endHour}
+                  onChange={h => {
+                    Haptics.selectionAsync();
+                    const safe = h > startHour ? h : startHour + 0.5;
+                    setEndHour(safe);
+                  }}
+                  hourValues={END_HOURS}
+                  theme={theme}
+                />
               </View>
             </View>
 
@@ -839,16 +941,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Inter_400Regular",
   },
-  timeRow: {},
-  timeGroup: { gap: 8 },
-  hourBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    minWidth: 54,
-    alignItems: "center",
-  },
-  hourText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   costPreview: {
     flexDirection: "row",
     alignItems: "center",
