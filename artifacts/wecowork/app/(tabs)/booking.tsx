@@ -66,9 +66,6 @@ type ThemeType = (typeof Colors)["light"];
 function BookingTimeline({
   bookings,
   theme,
-  userId,
-  userRole,
-  onCancel,
   onTapTime,
   isToday,
   tabBarHeight,
@@ -77,9 +74,6 @@ function BookingTimeline({
 }: {
   bookings: Booking[];
   theme: ThemeType;
-  userId?: number;
-  userRole?: string;
-  onCancel: (booking: Booking) => void;
   onTapTime?: (hour: number) => void;
   isToday: boolean;
   tabBarHeight: number;
@@ -155,7 +149,6 @@ function BookingTimeline({
             const endH = end.getHours() + end.getMinutes() / 60;
             const top = (startH - TIMELINE_START) * HOUR_HEIGHT;
             const blockHeight = Math.max((endH - startH) * HOUR_HEIGHT - 4, 24);
-            const canDelete = booking.userId === userId || userRole === "admin";
             const isPodcast = booking.roomName?.toLowerCase().includes("podcast");
             const blockBg = isPodcast ? "#FEF2F2" : theme.accentLight;
             const blockAccent = isPodcast ? "#EF4444" : "#4A90D9";
@@ -163,7 +156,7 @@ function BookingTimeline({
             return (
               <Pressable
                 key={booking.id}
-                onPress={() => { if (canDelete) onCancel(booking); }}
+                onPress={() => {}}
                 style={{
                   position: "absolute",
                   top: top + 2,
@@ -471,9 +464,6 @@ export default function BookingScreen() {
           <BookingTimeline
             bookings={sortedBookings}
             theme={theme}
-            userId={user?.id}
-            userRole={user?.role}
-            onCancel={(booking) => setDeleteTarget(booking)}
             onTapTime={(hour) => {
               const clampedEnd = Math.min(hour + 1, TIMELINE_END);
               setStartHour(hour);
