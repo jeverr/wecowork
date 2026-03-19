@@ -341,7 +341,7 @@ export default function BookingScreen() {
 
           {/* Fixed book button */}
           {selectedRoom && (
-            <View style={[styles.bookFooter, { backgroundColor: theme.backgroundCard, borderTopColor: theme.border, paddingBottom: bottomPad + 20 }]}>
+            <View style={[styles.bookFooter, { backgroundColor: theme.backgroundCard, borderTopColor: theme.border, paddingBottom: bottomPad + 16, position: "absolute", bottom: 0, left: 0, right: 0 }]}>
               <WecoButton
                 title={`Book ${selectedRoom.name}`}
                 onPress={() => {
