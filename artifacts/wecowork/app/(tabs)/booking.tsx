@@ -383,15 +383,20 @@ function DrumRollTimePicker({
           nestedScrollEnabled
           scrollEventThrottle={16}
           onScroll={e => { hourScrollY.current = e.nativeEvent.contentOffset.y; schedule(); }}
+          onMomentumScrollEnd={() => commit()}
+          onScrollEndDrag={() => schedule()}
           contentContainerStyle={{ paddingVertical: pad }}
         >
-          {hourValues.map(h => (
-            <Pressable key={h} onPress={() => selectHour(h)} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
-              <Text style={{ fontSize: 22, fontFamily: "Inter_600SemiBold", color: theme.text }}>
-                {String(h).padStart(2, "0")}
-              </Text>
-            </Pressable>
-          ))}
+          {hourValues.map(h => {
+            const sel = h === selHour;
+            return (
+              <Pressable key={h} onPress={() => selectHour(h)} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
+                <Text style={{ fontSize: sel ? 26 : 19, fontFamily: sel ? "Inter_700Bold" : "Inter_400Regular", color: sel ? theme.text : theme.textMuted, opacity: sel ? 1 : 0.55 }}>
+                  {String(h).padStart(2, "0")}
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
 
         {/* Colon */}
@@ -409,15 +414,20 @@ function DrumRollTimePicker({
           nestedScrollEnabled
           scrollEventThrottle={16}
           onScroll={e => { minuteScrollY.current = e.nativeEvent.contentOffset.y; schedule(); }}
+          onMomentumScrollEnd={() => commit()}
+          onScrollEndDrag={() => schedule()}
           contentContainerStyle={{ paddingVertical: pad }}
         >
-          {DRUM_MINUTES.map(m => (
-            <Pressable key={m} onPress={() => selectMinute(m)} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
-              <Text style={{ fontSize: 22, fontFamily: "Inter_600SemiBold", color: theme.text }}>
-                {String(m).padStart(2, "0")}
-              </Text>
-            </Pressable>
-          ))}
+          {DRUM_MINUTES.map(m => {
+            const sel = m === selMinute;
+            return (
+              <Pressable key={m} onPress={() => selectMinute(m)} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
+                <Text style={{ fontSize: sel ? 26 : 19, fontFamily: sel ? "Inter_700Bold" : "Inter_400Regular", color: sel ? theme.text : theme.textMuted, opacity: sel ? 1 : 0.55 }}>
+                  {String(m).padStart(2, "0")}
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
       </View>
     </View>
