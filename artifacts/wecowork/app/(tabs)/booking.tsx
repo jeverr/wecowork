@@ -156,7 +156,7 @@ function BookingTimeline({
             return (
               <Pressable
                 key={booking.id}
-                onPress={() => {}}
+                onPress={e => e.stopPropagation()}
                 style={{
                   position: "absolute",
                   top: top + 2,
