@@ -17,7 +17,7 @@ router.get("/", authenticate, async (req: AuthRequest, res) => {
     .leftJoin(usersTable, eq(bookingsTable.userId, usersTable.id))
     .leftJoin(roomsTable, eq(bookingsTable.roomId, roomsTable.id));
 
-  const conditions = [];
+  const conditions = [eq(bookingsTable.status, "confirmed")];
   if (roomId) conditions.push(eq(bookingsTable.roomId, parseInt(String(roomId))));
   if (userId) conditions.push(eq(bookingsTable.userId, parseInt(String(userId))));
   if (date) {
@@ -30,9 +30,7 @@ router.get("/", authenticate, async (req: AuthRequest, res) => {
     conditions.push(lte(bookingsTable.startTime, end));
   }
 
-  const results = conditions.length > 0
-    ? await query.where(and(...conditions))
-    : await query;
+  const results = await query.where(and(...conditions));
 
   res.json(results.map(({ booking, userName, roomName }) => ({
     id: booking.id,

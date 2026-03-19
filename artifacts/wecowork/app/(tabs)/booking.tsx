@@ -105,7 +105,7 @@ function RoomCard({ room, onBook }: { room: Room; onBook: () => void }) {
   );
 }
 
-function BookingItem({ booking, onCancel, isOwn }: { booking: Booking; onCancel: () => void; isOwn: boolean }) {
+function BookingItem({ booking, onCancel, canDelete }: { booking: Booking; onCancel: () => void; canDelete: boolean }) {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? "light"];
   const start = new Date(booking.startTime);
@@ -127,7 +127,7 @@ function BookingItem({ booking, onCancel, isOwn }: { booking: Booking; onCancel:
         <Text style={[styles.bookingRoom, { color: theme.textMuted }]}>{booking.roomName}</Text>
         <Text style={[styles.bookingUser, { color: theme.textSecondary }]}>{booking.userName}</Text>
       </View>
-      {isOwn && (
+      {canDelete && (
         <Pressable onPress={onCancel} style={styles.cancelBtn}>
           <Feather name="trash-2" size={16} color="#EF4444" />
         </Pressable>
@@ -153,6 +153,7 @@ export default function BookingScreen() {
   const [startHour, setStartHour] = useState(9);
   const [endHour, setEndHour] = useState(10);
   const [activeTab, setActiveTab] = useState<"rooms" | "mybookings">("rooms");
+  const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
 
   const { data: rooms = [], isLoading: roomsLoading } = useQuery<Room[]>({
     queryKey: ["rooms"],
@@ -186,10 +187,14 @@ export default function BookingScreen() {
   const cancelMutation = useMutation({
     mutationFn: (id: number) => apiFetch(`/bookings/${id}`, { method: "DELETE" }),
     onSuccess: () => {
+      setDeleteTarget(null);
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       queryClient.invalidateQueries({ queryKey: ["myBookings"] });
     },
-    onError: (e: any) => Alert.alert("Fejl", e.message),
+    onError: (e: any) => {
+      setDeleteTarget(null);
+      Alert.alert("Fejl", e.message);
+    },
   });
 
   const handleBook = () => {
@@ -294,13 +299,8 @@ export default function BookingScreen() {
                 <BookingItem
                   key={b.id}
                   booking={b}
-                  isOwn={b.userId === user?.id}
-                  onCancel={() => {
-                    Alert.alert("Annuller booking", "Er du sikker?", [
-                      { text: "Nej", style: "cancel" },
-                      { text: "Ja, annuller", onPress: () => cancelMutation.mutate(b.id), style: "destructive" },
-                    ]);
-                  }}
+                  canDelete={b.userId === user?.id || user?.role === "admin"}
+                  onCancel={() => setDeleteTarget(b)}
                 />
               ))}
               {bookings.length === 0 && (
@@ -339,13 +339,8 @@ export default function BookingScreen() {
           renderItem={({ item }) => (
             <BookingItem
               booking={item}
-              isOwn={item.userId === user?.id}
-              onCancel={() => {
-                Alert.alert("Annuller booking", "Er du sikker?", [
-                  { text: "Nej", style: "cancel" },
-                  { text: "Ja", onPress: () => cancelMutation.mutate(item.id), style: "destructive" },
-                ]);
-              }}
+              canDelete={true}
+              onCancel={() => setDeleteTarget(item)}
             />
           )}
         />
@@ -435,6 +430,44 @@ export default function BookingScreen() {
               size="lg"
               style={{ marginTop: 12 }}
             />
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Delete confirmation modal */}
+      <Modal visible={!!deleteTarget} transparent animationType="fade" onRequestClose={() => setDeleteTarget(null)}>
+        <Pressable style={styles.deleteOverlay} onPress={() => setDeleteTarget(null)}>
+          <Pressable style={[styles.deleteSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
+            <View style={[styles.deleteIconCircle, { backgroundColor: "#FEE2E2" }]}>
+              <Feather name="trash-2" size={24} color="#EF4444" />
+            </View>
+            <Text style={[styles.deleteTitle, { color: theme.text }]}>Annuller booking</Text>
+            <Text style={[styles.deleteDesc, { color: theme.textSecondary }]}>
+              Er du sikker på, at du vil annullere{"\n"}
+              <Text style={{ fontFamily: "Inter_600SemiBold" }}>{deleteTarget?.title}</Text>
+              {deleteTarget?.userId !== user?.id ? (
+                <Text> (booket af {deleteTarget?.userName})</Text>
+              ) : null}
+              ?
+            </Text>
+            <View style={styles.deleteActions}>
+              <Pressable
+                onPress={() => setDeleteTarget(null)}
+                style={[styles.deleteCancelBtn, { borderColor: theme.border }]}
+              >
+                <Text style={[styles.deleteCancelText, { color: theme.text }]}>Nej</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  if (deleteTarget) cancelMutation.mutate(deleteTarget.id);
+                }}
+                style={styles.deleteConfirmBtn}
+              >
+                <Text style={styles.deleteConfirmText}>
+                  {cancelMutation.isPending ? "..." : "Ja, annuller"}
+                </Text>
+              </Pressable>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -586,4 +619,46 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   costText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  deleteOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 32,
+  },
+  deleteSheet: {
+    borderRadius: 20,
+    padding: 28,
+    width: "100%",
+    maxWidth: 340,
+    alignItems: "center",
+    gap: 10,
+  },
+  deleteIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  deleteTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  deleteDesc: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
+  deleteActions: { flexDirection: "row", gap: 10, marginTop: 10, width: "100%" },
+  deleteCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  deleteCancelText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  deleteConfirmBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: "#EF4444",
+    alignItems: "center",
+  },
+  deleteConfirmText: { color: "#FFFFFF", fontSize: 15, fontFamily: "Inter_600SemiBold" },
 });
