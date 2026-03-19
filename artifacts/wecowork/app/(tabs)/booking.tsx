@@ -254,7 +254,7 @@ export default function BookingScreen() {
             horizontal
             showsHorizontalScrollIndicator={false}
             style={[styles.chipRow, { borderBottomColor: theme.border }]}
-            contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 14 }}
+            contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 10 }}
           >
             {rooms.map(room => {
               const isActive = selectedRoomId === room.id;
@@ -269,7 +269,7 @@ export default function BookingScreen() {
                 >
                   <Feather
                     name={room.type === "podcast" ? "mic" : "users"}
-                    size={14}
+                    size={12}
                     color={isActive ? "#FFFFFF" : theme.textMuted}
                   />
                   <Text style={[styles.roomChipText, { color: isActive ? "#FFFFFF" : theme.text }]}>
@@ -579,12 +579,12 @@ const styles = StyleSheet.create({
   roomChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 24,
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
   },
-  roomChipText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  roomChipText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   roomInfoBar: {
     flexDirection: "row",
     alignItems: "center",
