@@ -55,6 +55,156 @@ function formatSlot(slot: number): string {
   return `${String(h).padStart(2, "0")}:${m}`;
 }
 
+const HOUR_HEIGHT = 80;
+const TIMELINE_START = 7;
+const TIMELINE_END = 20;
+const TIMELINE_HOURS = Array.from({ length: TIMELINE_END - TIMELINE_START + 1 }, (_, i) => TIMELINE_START + i);
+const LABEL_WIDTH = 54;
+
+type ThemeType = (typeof Colors)["light"];
+
+function BookingTimeline({
+  bookings,
+  theme,
+  userId,
+  userRole,
+  onCancel,
+  isToday,
+  tabBarHeight,
+  onRefresh,
+  refreshing,
+}: {
+  bookings: Booking[];
+  theme: ThemeType;
+  userId?: number;
+  userRole?: string;
+  onCancel: (booking: Booking) => void;
+  isToday: boolean;
+  tabBarHeight: number;
+  onRefresh: () => void;
+  refreshing: boolean;
+}) {
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    if (!isToday) return;
+    const id = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(id);
+  }, [isToday]);
+
+  const nowOffsetRaw = (now.getHours() + now.getMinutes() / 60 - TIMELINE_START) * HOUR_HEIGHT;
+  const totalHeight = (TIMELINE_END - TIMELINE_START) * HOUR_HEIGHT;
+  const showNow = isToday && nowOffsetRaw >= 0 && nowOffsetRaw <= totalHeight;
+
+  return (
+    <ScrollView
+      style={{ flex: 1 }}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ paddingBottom: tabBarHeight + 80, paddingTop: 8 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
+    >
+      <View style={{ flexDirection: "row" }}>
+        {/* Left: hour labels */}
+        <View style={{ width: LABEL_WIDTH }}>
+          {TIMELINE_HOURS.map(h => (
+            <View
+              key={h}
+              style={{ height: HOUR_HEIGHT, justifyContent: "flex-start", alignItems: "flex-end", paddingRight: 10, paddingTop: 5 }}
+            >
+              <Text style={{ fontSize: 12, color: theme.textMuted, fontFamily: "Inter_400Regular" }}>
+                {String(h).padStart(2, "0")}.00
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Right: timeline grid + booking blocks */}
+        <View style={{ flex: 1, position: "relative", height: totalHeight + HOUR_HEIGHT }}>
+          {/* Hour divider lines */}
+          {TIMELINE_HOURS.map(h => (
+            <View
+              key={h}
+              style={{
+                position: "absolute",
+                top: (h - TIMELINE_START) * HOUR_HEIGHT,
+                left: 0,
+                right: 0,
+                height: 1,
+                backgroundColor: theme.border,
+              }}
+            />
+          ))}
+
+          {/* Booking blocks */}
+          {bookings.map(booking => {
+            const start = new Date(booking.startTime);
+            const end = new Date(booking.endTime);
+            const startH = start.getHours() + start.getMinutes() / 60;
+            const endH = end.getHours() + end.getMinutes() / 60;
+            const top = (startH - TIMELINE_START) * HOUR_HEIGHT;
+            const blockHeight = Math.max((endH - startH) * HOUR_HEIGHT - 4, 24);
+            const canDelete = booking.userId === userId || userRole === "admin";
+            const isPodcast = booking.roomName?.toLowerCase().includes("podcast");
+            const blockBg = isPodcast ? "#FEF2F2" : theme.accentLight;
+            const blockAccent = isPodcast ? "#EF4444" : "#4A90D9";
+
+            return (
+              <Pressable
+                key={booking.id}
+                onPress={() => { if (canDelete) onCancel(booking); }}
+                style={{
+                  position: "absolute",
+                  top: top + 2,
+                  left: 4,
+                  right: 8,
+                  height: blockHeight,
+                  backgroundColor: blockBg,
+                  borderLeftWidth: 3,
+                  borderLeftColor: blockAccent,
+                  borderRadius: 6,
+                  padding: 5,
+                  overflow: "hidden",
+                }}
+              >
+                <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: blockAccent }} numberOfLines={1}>
+                  {booking.title}
+                </Text>
+                {blockHeight > 32 && (
+                  <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: theme.textSecondary }} numberOfLines={1}>
+                    {`${start.getHours().toString().padStart(2, "0")}:${start.getMinutes().toString().padStart(2, "0")} – ${end.getHours().toString().padStart(2, "0")}:${end.getMinutes().toString().padStart(2, "0")}`}
+                  </Text>
+                )}
+                {blockHeight > 56 && (
+                  <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: theme.textMuted }} numberOfLines={1}>
+                    {booking.userName}
+                  </Text>
+                )}
+              </Pressable>
+            );
+          })}
+
+          {/* Current time indicator */}
+          {showNow && (
+            <View
+              style={{
+                position: "absolute",
+                top: nowOffsetRaw,
+                left: -6,
+                right: 0,
+                flexDirection: "row",
+                alignItems: "center",
+                zIndex: 10,
+              }}
+            >
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#EF4444" }} />
+              <View style={{ flex: 1, height: 1.5, backgroundColor: "#EF4444" }} />
+            </View>
+          )}
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
 
 function BookingItem({ booking, onCancel, canDelete }: { booking: Booking; onCancel: () => void; canDelete: boolean }) {
   const colorScheme = useColorScheme();
@@ -306,38 +456,16 @@ export default function BookingScreen() {
           )}
 
           {/* Booking timeline */}
-          <FlatList
-            data={sortedBookings}
-            keyExtractor={b => String(b.id)}
-            contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 100, gap: 10 }}
-            showsVerticalScrollIndicator={false}
-            refreshControl={
-              <RefreshControl
-                refreshing={bookingsLoading}
-                onRefresh={() => queryClient.invalidateQueries({ queryKey: ["bookings", selectedRoomId, dateStr] })}
-                tintColor={theme.accent}
-              />
-            }
-            ListHeaderComponent={() => (
-              <Text style={[styles.dateLabel, { color: theme.textSecondary, marginBottom: 4 }]}>
-                {selectedDate.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" })}
-              </Text>
-            )}
-            ListEmptyComponent={() =>
-              !bookingsLoading ? (
-                <View style={[styles.emptyBox, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
-                  <Feather name="calendar" size={28} color={theme.textMuted} />
-                  <Text style={[styles.emptyText, { color: theme.textMuted }]}>Ingen bookinger denne dag</Text>
-                </View>
-              ) : null
-            }
-            renderItem={({ item }) => (
-              <BookingItem
-                booking={item}
-                canDelete={item.userId === user?.id || user?.role === "admin"}
-                onCancel={() => setDeleteTarget(item)}
-              />
-            )}
+          <BookingTimeline
+            bookings={sortedBookings}
+            theme={theme}
+            userId={user?.id}
+            userRole={user?.role}
+            onCancel={(booking) => setDeleteTarget(booking)}
+            isToday={selectedDate.toDateString() === new Date().toDateString()}
+            tabBarHeight={tabBarHeight}
+            onRefresh={() => queryClient.invalidateQueries({ queryKey: ["bookings", selectedRoomId, dateStr] })}
+            refreshing={bookingsLoading}
           />
 
           {/* Fixed book button */}
