@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Alert,
   FlatList,
@@ -55,61 +55,6 @@ function formatSlot(slot: number): string {
   return `${String(h).padStart(2, "0")}:${m}`;
 }
 
-function RoomCard({ room, onBook }: { room: Room; onBook: () => void }) {
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme ?? "light"];
-  const isPodcast = room.type === "podcast";
-
-  return (
-    <Pressable
-      onPress={onBook}
-      style={({ pressed }) => [
-        styles.roomCard,
-        { backgroundColor: theme.backgroundCard, borderColor: theme.border, opacity: pressed ? 0.9 : 1 },
-      ]}
-    >
-      <View style={styles.roomCardHeader}>
-        <View style={[styles.roomTypeTag, { backgroundColor: isPodcast ? "#EF444420" : "#4A90D920" }]}>
-          <Feather name={isPodcast ? "mic" : "users"} size={12} color={isPodcast ? "#EF4444" : theme.accent} />
-          <Text style={[styles.roomTypeText, { color: isPodcast ? "#EF4444" : theme.accent }]}>
-            {isPodcast ? "Podcast" : "Mødelokale"}
-          </Text>
-        </View>
-        {room.hourlyRate && (
-          <Text style={[styles.roomRate, { color: theme.accent }]}>{room.hourlyRate} kr./time</Text>
-        )}
-      </View>
-      <Text style={[styles.roomName, { color: theme.text }]}>{room.name}</Text>
-      {room.description && (
-        <Text style={[styles.roomDesc, { color: theme.textMuted }]} numberOfLines={2}>{room.description}</Text>
-      )}
-      <View style={styles.roomMeta}>
-        {room.capacity && (
-          <View style={styles.roomMetaItem}>
-            <Feather name="users" size={13} color={theme.textMuted} />
-            <Text style={[styles.roomMetaText, { color: theme.textMuted }]}>{room.capacity} pers.</Text>
-          </View>
-        )}
-      </View>
-      {room.amenities && room.amenities.length > 0 && (
-        <View style={styles.amenities}>
-          {room.amenities.slice(0, 3).map(a => (
-            <View key={a} style={[styles.amenityTag, { backgroundColor: theme.backgroundSecondary }]}>
-              <Text style={[styles.amenityText, { color: theme.textSecondary }]}>{a}</Text>
-            </View>
-          ))}
-          {room.amenities.length > 3 && (
-            <Text style={[styles.amenityText, { color: theme.textMuted }]}>+{room.amenities.length - 3}</Text>
-          )}
-        </View>
-      )}
-      <View style={[styles.bookBtn, { backgroundColor: theme.primary }]}>
-        <Text style={styles.bookBtnText}>Book lokale</Text>
-        <Feather name="arrow-right" size={16} color="#FFFFFF" />
-      </View>
-    </Pressable>
-  );
-}
 
 function BookingItem({ booking, onCancel, canDelete }: { booking: Booking; onCancel: () => void; canDelete: boolean }) {
   const colorScheme = useColorScheme();
@@ -154,7 +99,7 @@ export default function BookingScreen() {
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showBookModal, setShowBookModal] = useState(false);
-  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [bookingTitle, setBookingTitle] = useState("");
   const [startHour, setStartHour] = useState(9);
   const [endHour, setEndHour] = useState(9.5);
@@ -166,11 +111,24 @@ export default function BookingScreen() {
     queryFn: () => apiFetch("/rooms"),
   });
 
+  useEffect(() => {
+    if (rooms.length > 0 && selectedRoomId === null) {
+      setSelectedRoomId(rooms[0].id);
+    }
+  }, [rooms]);
+
+  const selectedRoom = rooms.find(r => r.id === selectedRoomId) ?? null;
+
   const dateStr = selectedDate.toISOString().split("T")[0];
-  const { data: bookings = [], isLoading: bookingsLoading, refetch: refetchBookings } = useQuery<Booking[]>({
-    queryKey: ["bookings", dateStr],
-    queryFn: () => apiFetch(`/bookings?date=${dateStr}`),
+  const { data: roomBookings = [], isLoading: bookingsLoading } = useQuery<Booking[]>({
+    queryKey: ["bookings", selectedRoomId, dateStr],
+    queryFn: () => apiFetch(`/bookings?roomId=${selectedRoomId}&date=${dateStr}`),
+    enabled: selectedRoomId !== null,
   });
+
+  const sortedBookings = [...roomBookings].sort(
+    (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
+  );
 
   const { data: myBookings = [], refetch: refetchMyBookings } = useQuery<Booking[]>({
     queryKey: ["myBookings"],
@@ -290,45 +248,117 @@ export default function BookingScreen() {
       </View>
 
       {activeTab === "rooms" ? (
-        <FlatList
-          data={rooms}
-          keyExtractor={r => String(r.id)}
-          contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 100, gap: 14 }}
-          showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={roomsLoading} onRefresh={() => {}} tintColor={theme.accent} />}
-          ListHeaderComponent={() => (
-            <>
-              <Text style={[styles.dateLabel, { color: theme.textSecondary }]}>
-                Bookinger {selectedDate.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" })}
+        <View style={{ flex: 1 }}>
+          {/* Room chip selector */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={[styles.chipRow, { borderBottomColor: theme.border }]}
+            contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 14 }}
+          >
+            {rooms.map(room => {
+              const isActive = selectedRoomId === room.id;
+              return (
+                <Pressable
+                  key={room.id}
+                  onPress={() => { Haptics.selectionAsync(); setSelectedRoomId(room.id); }}
+                  style={[
+                    styles.roomChip,
+                    { backgroundColor: isActive ? theme.primary : theme.backgroundSecondary },
+                  ]}
+                >
+                  <Feather
+                    name={room.type === "podcast" ? "mic" : "users"}
+                    size={14}
+                    color={isActive ? "#FFFFFF" : theme.textMuted}
+                  />
+                  <Text style={[styles.roomChipText, { color: isActive ? "#FFFFFF" : theme.text }]}>
+                    {room.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {/* Room info bar */}
+          {selectedRoom && (
+            <View style={[styles.roomInfoBar, { backgroundColor: theme.backgroundCard, borderBottomColor: theme.border }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <View style={[styles.roomTypeBadge, { backgroundColor: selectedRoom.type === "podcast" ? "#EF444420" : "#4A90D920" }]}>
+                  <Feather
+                    name={selectedRoom.type === "podcast" ? "mic" : "users"}
+                    size={13}
+                    color={selectedRoom.type === "podcast" ? "#EF4444" : theme.accent}
+                  />
+                  <Text style={[styles.roomTypeBadgeText, { color: selectedRoom.type === "podcast" ? "#EF4444" : theme.accent }]}>
+                    {selectedRoom.type === "podcast" ? "Podcast" : "Mødelokale"}
+                  </Text>
+                </View>
+                {selectedRoom.capacity && (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <Feather name="users" size={12} color={theme.textMuted} />
+                    <Text style={[styles.roomInfoMeta, { color: theme.textMuted }]}>{selectedRoom.capacity} pers.</Text>
+                  </View>
+                )}
+                {selectedRoom.hourlyRate && (
+                  <Text style={[styles.roomInfoMeta, { color: theme.accent, fontFamily: "Inter_600SemiBold" }]}>
+                    {selectedRoom.hourlyRate} kr./time
+                  </Text>
+                )}
+              </View>
+            </View>
+          )}
+
+          {/* Booking timeline */}
+          <FlatList
+            data={sortedBookings}
+            keyExtractor={b => String(b.id)}
+            contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 100, gap: 10 }}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={bookingsLoading}
+                onRefresh={() => queryClient.invalidateQueries({ queryKey: ["bookings", selectedRoomId, dateStr] })}
+                tintColor={theme.accent}
+              />
+            }
+            ListHeaderComponent={() => (
+              <Text style={[styles.dateLabel, { color: theme.textSecondary, marginBottom: 4 }]}>
+                {selectedDate.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" })}
               </Text>
-              {bookings.length > 0 && bookings.map(b => (
-                <BookingItem
-                  key={b.id}
-                  booking={b}
-                  canDelete={b.userId === user?.id || user?.role === "admin"}
-                  onCancel={() => setDeleteTarget(b)}
-                />
-              ))}
-              {bookings.length === 0 && (
+            )}
+            ListEmptyComponent={() =>
+              !bookingsLoading ? (
                 <View style={[styles.emptyBox, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
                   <Feather name="calendar" size={28} color={theme.textMuted} />
                   <Text style={[styles.emptyText, { color: theme.textMuted }]}>Ingen bookinger denne dag</Text>
                 </View>
-              )}
-              <Text style={[styles.sectionLabel, { color: theme.text }]}>Alle lokaler</Text>
-            </>
+              ) : null
+            }
+            renderItem={({ item }) => (
+              <BookingItem
+                booking={item}
+                canDelete={item.userId === user?.id || user?.role === "admin"}
+                onCancel={() => setDeleteTarget(item)}
+              />
+            )}
+          />
+
+          {/* Fixed book button */}
+          {selectedRoom && (
+            <View style={[styles.bookFooter, { backgroundColor: theme.backgroundCard, borderTopColor: theme.border, paddingBottom: bottomPad + 8 }]}>
+              <WecoButton
+                title={`Book ${selectedRoom.name}`}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowBookModal(true);
+                }}
+                fullWidth
+                size="lg"
+              />
+            </View>
           )}
-          renderItem={({ item }) => (
-            <RoomCard
-              room={item}
-              onBook={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setSelectedRoom(item);
-                setShowBookModal(true);
-              }}
-            />
-          )}
-        />
+        </View>
       ) : (
         <FlatList
           data={myBookings.filter(b => b.status === "confirmed")}
@@ -545,37 +575,38 @@ const styles = StyleSheet.create({
   bookingRoom: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
   bookingUser: { fontSize: 12, fontFamily: "Inter_400Regular" },
   cancelBtn: { padding: 8 },
-  roomCard: {
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  roomCardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  roomTypeTag: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
-  roomTypeText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
-  roomRate: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  roomName: { fontSize: 20, fontFamily: "Inter_700Bold", marginBottom: 6 },
-  roomDesc: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20, marginBottom: 10 },
-  roomMeta: { flexDirection: "row", gap: 16, marginBottom: 10 },
-  roomMetaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
-  roomMetaText: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  amenities: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 14 },
-  amenityTag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  amenityText: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  bookBtn: {
+  chipRow: { borderBottomWidth: 1, flexShrink: 0 },
+  roomChip: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
     gap: 6,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 24,
   },
-  bookBtnText: { color: "#FFFFFF", fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  roomChipText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  roomInfoBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  roomTypeBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  roomTypeBadgeText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  roomInfoMeta: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  bookFooter: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
