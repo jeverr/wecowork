@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Alert,
   FlatList,
@@ -261,6 +261,18 @@ export default function BookingScreen() {
   const [endHour, setEndHour] = useState(9.5);
   const [activeTab, setActiveTab] = useState<"rooms" | "mybookings">("rooms");
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
+  const startScrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    if (!showBookModal) return;
+    const idx = (startHour - TIMELINE_START) * 2;
+    const HOUR_BTN_WIDTH = 60;
+    const scrollX = Math.max(0, idx * HOUR_BTN_WIDTH - 90);
+    const t = setTimeout(() => {
+      startScrollRef.current?.scrollTo({ x: scrollX, animated: false });
+    }, 80);
+    return () => clearTimeout(t);
+  }, [showBookModal, startHour]);
 
   const { data: rooms = [], isLoading: roomsLoading } = useQuery<Room[]>({
     queryKey: ["rooms"],
@@ -547,7 +559,7 @@ export default function BookingScreen() {
             <View style={styles.timeRow}>
               <View style={styles.timeGroup}>
                 <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Start</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 48 }}>
+                <ScrollView ref={startScrollRef} horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 48 }}>
                   <View style={{ flexDirection: "row", gap: 6 }}>
                     {SLOTS.slice(0, -1).map(h => (
                       <Pressable
