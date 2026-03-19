@@ -92,6 +92,7 @@ export default function BookingScreen() {
   const theme = Colors[colorScheme ?? "light"];
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
+  const tabBarHeight = isWeb ? 84 : 49 + insets.bottom;
   const topPad = isWeb ? 67 : insets.top;
   const bottomPad = isWeb ? 34 : insets.bottom;
   const { user } = useAuth();
@@ -341,7 +342,7 @@ export default function BookingScreen() {
 
           {/* Fixed book button */}
           {selectedRoom && (
-            <View style={[styles.bookFooter, { backgroundColor: theme.backgroundCard, borderTopColor: theme.border, paddingBottom: bottomPad + 16, position: "absolute", bottom: 0, left: 0, right: 0 }]}>
+            <View style={[styles.bookFooter, { backgroundColor: theme.backgroundCard, borderTopColor: theme.border, paddingBottom: 12, position: "absolute", bottom: tabBarHeight, left: 0, right: 0 }]}>
               <WecoButton
                 title={`Book ${selectedRoom.name}`}
                 onPress={() => {
