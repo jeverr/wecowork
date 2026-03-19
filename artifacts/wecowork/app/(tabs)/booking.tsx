@@ -386,7 +386,7 @@ export default function BookingScreen() {
                 <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Start</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 48 }}>
                   <View style={{ flexDirection: "row", gap: 6 }}>
-                    {SLOTS.map(h => (
+                    {SLOTS.slice(0, -1).map(h => (
                       <Pressable
                         key={h}
                         onPress={() => { Haptics.selectionAsync(); setStartHour(h); if (endHour <= h) setEndHour(h + 0.5); }}
