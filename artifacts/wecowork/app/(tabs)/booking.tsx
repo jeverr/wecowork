@@ -148,10 +148,11 @@ function BookingTimeline({
             const blockBg = isPodcast ? "#FEF2F2" : theme.accentLight;
             const blockAccent = isPodcast ? "#EF4444" : "#4A90D9";
 
+            const BlockWrapper = canDelete ? Pressable : View;
             return (
-              <Pressable
+              <BlockWrapper
                 key={booking.id}
-                onPress={() => { if (canDelete) onCancel(booking); }}
+                {...(canDelete ? { onPress: () => onCancel(booking) } : {})}
                 style={{
                   position: "absolute",
                   top: top + 2,
@@ -179,7 +180,7 @@ function BookingTimeline({
                     {booking.userName}
                   </Text>
                 )}
-              </Pressable>
+              </BlockWrapper>
             );
           })}
 
