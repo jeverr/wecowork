@@ -145,7 +145,7 @@ export default function BookingScreen() {
       setBookingTitle("");
       Alert.alert("Booking bekræftet!", "Dit lokale er nu booket.");
     },
-    onError: (e: any) => Alert.alert("Fejl", e.message),
+    onError: (e: unknown) => Alert.alert("Fejl", e instanceof Error ? e.message : "Ukendt fejl"),
   });
 
   const cancelMutation = useMutation({
@@ -155,9 +155,9 @@ export default function BookingScreen() {
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       queryClient.invalidateQueries({ queryKey: ["myBookings"] });
     },
-    onError: (e: any) => {
+    onError: (e: unknown) => {
       setDeleteTarget(null);
-      Alert.alert("Fejl", e.message);
+      Alert.alert("Fejl", e instanceof Error ? e.message : "Ukendt fejl");
     },
   });
 
