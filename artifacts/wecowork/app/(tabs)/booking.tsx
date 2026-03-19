@@ -114,18 +114,8 @@ function BookingTimeline({
           ))}
         </View>
 
-        {/* Right: timeline grid + booking blocks — tappable for new bookings */}
-        <Pressable
-          style={{ flex: 1, position: "relative", height: totalHeight + HOUR_HEIGHT }}
-          onPress={(e) => {
-            if (!onTapTime) return;
-            const locationY = e.nativeEvent.locationY;
-            const rawHour = TIMELINE_START + locationY / HOUR_HEIGHT;
-            const rounded = Math.round(rawHour * 2) / 2;
-            const clamped = Math.min(Math.max(rounded, TIMELINE_START), TIMELINE_END - 0.5);
-            onTapTime(clamped);
-          }}
-        >
+        {/* Right: timeline grid + booking blocks */}
+        <View style={{ flex: 1, position: "relative", height: totalHeight + HOUR_HEIGHT }}>
           {/* Hour divider lines */}
           {TIMELINE_HOURS.map(h => (
             <View
@@ -137,6 +127,21 @@ function BookingTimeline({
                 right: 0,
                 height: 1,
                 backgroundColor: theme.border,
+              }}
+            />
+          ))}
+
+          {/* Half-hour tap cells — each knows its own time, no coordinate math */}
+          {onTapTime && SLOTS.slice(0, -1).map(h => (
+            <Pressable
+              key={`tap-${h}`}
+              onPress={() => onTapTime(h)}
+              style={{
+                position: "absolute",
+                top: (h - TIMELINE_START) * HOUR_HEIGHT,
+                left: 0,
+                right: 0,
+                height: HOUR_HEIGHT / 2,
               }}
             />
           ))}
@@ -205,7 +210,7 @@ function BookingTimeline({
               <View style={{ flex: 1, height: 1.5, backgroundColor: "#EF4444" }} />
             </View>
           )}
-        </Pressable>
+        </View>
       </View>
     </ScrollView>
   );
