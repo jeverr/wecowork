@@ -69,6 +69,7 @@ function BookingTimeline({
   userId,
   userRole,
   onCancel,
+  onTapTime,
   isToday,
   tabBarHeight,
   onRefresh,
@@ -79,6 +80,7 @@ function BookingTimeline({
   userId?: number;
   userRole?: string;
   onCancel: (booking: Booking) => void;
+  onTapTime?: (hour: number) => void;
   isToday: boolean;
   tabBarHeight: number;
   onRefresh: () => void;
@@ -118,8 +120,18 @@ function BookingTimeline({
           ))}
         </View>
 
-        {/* Right: timeline grid + booking blocks */}
-        <View style={{ flex: 1, position: "relative", height: totalHeight + HOUR_HEIGHT }}>
+        {/* Right: timeline grid + booking blocks — tappable for new bookings */}
+        <Pressable
+          style={{ flex: 1, position: "relative", height: totalHeight + HOUR_HEIGHT }}
+          onPress={(e) => {
+            if (!onTapTime) return;
+            const locationY = e.nativeEvent.locationY;
+            const rawHour = TIMELINE_START + locationY / HOUR_HEIGHT;
+            const rounded = Math.round(rawHour * 2) / 2;
+            const clamped = Math.min(Math.max(rounded, TIMELINE_START), TIMELINE_END - 0.5);
+            onTapTime(clamped);
+          }}
+        >
           {/* Hour divider lines */}
           {TIMELINE_HOURS.map(h => (
             <View
@@ -148,11 +160,10 @@ function BookingTimeline({
             const blockBg = isPodcast ? "#FEF2F2" : theme.accentLight;
             const blockAccent = isPodcast ? "#EF4444" : "#4A90D9";
 
-            const BlockWrapper = canDelete ? Pressable : View;
             return (
-              <BlockWrapper
+              <Pressable
                 key={booking.id}
-                {...(canDelete ? { onPress: () => onCancel(booking) } : {})}
+                onPress={() => { if (canDelete) onCancel(booking); }}
                 style={{
                   position: "absolute",
                   top: top + 2,
@@ -180,7 +191,7 @@ function BookingTimeline({
                     {booking.userName}
                   </Text>
                 )}
-              </BlockWrapper>
+              </Pressable>
             );
           })}
 
@@ -201,7 +212,7 @@ function BookingTimeline({
               <View style={{ flex: 1, height: 1.5, backgroundColor: "#EF4444" }} />
             </View>
           )}
-        </View>
+        </Pressable>
       </View>
     </ScrollView>
   );
@@ -463,6 +474,13 @@ export default function BookingScreen() {
             userId={user?.id}
             userRole={user?.role}
             onCancel={(booking) => setDeleteTarget(booking)}
+            onTapTime={(hour) => {
+              const clampedEnd = Math.min(hour + 1, TIMELINE_END);
+              setStartHour(hour);
+              setEndHour(clampedEnd);
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowBookModal(true);
+            }}
             isToday={selectedDate.toDateString() === new Date().toDateString()}
             tabBarHeight={tabBarHeight}
             onRefresh={() => queryClient.invalidateQueries({ queryKey: ["bookings", selectedRoomId, dateStr] })}
