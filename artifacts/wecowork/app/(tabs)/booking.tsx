@@ -306,21 +306,38 @@ function DrumRollTimePicker({
     return () => clearTimeout(t);
   }, [value]);
 
+  const selectHour = (h: number) => {
+    if (commitTimer.current) clearTimeout(commitTimer.current);
+    const hIdx = hourValues.indexOf(h);
+    if (hIdx < 0) return;
+    hourScrollY.current = hIdx * DRUM_ROW_HEIGHT;
+    curHour.current = h;
+    hourRef.current?.scrollTo({ y: hIdx * DRUM_ROW_HEIGHT, animated: true });
+    onChange(curHour.current + curMinute.current / 60);
+  };
+
+  const selectMinute = (m: number) => {
+    if (commitTimer.current) clearTimeout(commitTimer.current);
+    const mIdx = DRUM_MINUTES.indexOf(m);
+    if (mIdx < 0) return;
+    minuteScrollY.current = mIdx * DRUM_ROW_HEIGHT;
+    curMinute.current = m;
+    minuteRef.current?.scrollTo({ y: mIdx * DRUM_ROW_HEIGHT, animated: true });
+    onChange(curHour.current + m / 60);
+  };
+
   const commit = () => {
     const hIdx = Math.round(hourScrollY.current / DRUM_ROW_HEIGHT);
     const mIdx = Math.round(minuteScrollY.current / DRUM_ROW_HEIGHT);
     const hClamped = Math.max(0, Math.min(hIdx, hourValues.length - 1));
     const mClamped = Math.max(0, Math.min(mIdx, DRUM_MINUTES.length - 1));
-    curHour.current = hourValues[hClamped];
-    curMinute.current = DRUM_MINUTES[mClamped];
-    hourRef.current?.scrollTo({ y: hClamped * DRUM_ROW_HEIGHT, animated: true });
-    minuteRef.current?.scrollTo({ y: mClamped * DRUM_ROW_HEIGHT, animated: true });
-    onChange(curHour.current + curMinute.current / 60);
+    selectHour(hourValues[hClamped]);
+    selectMinute(DRUM_MINUTES[mClamped]);
   };
 
   const schedule = () => {
     if (commitTimer.current) clearTimeout(commitTimer.current);
-    commitTimer.current = setTimeout(commit, 120);
+    commitTimer.current = setTimeout(commit, 150);
   };
 
   const pad = (DRUM_HEIGHT - DRUM_ROW_HEIGHT) / 2;
@@ -363,16 +380,17 @@ function DrumRollTimePicker({
           showsVerticalScrollIndicator={false}
           snapToInterval={DRUM_ROW_HEIGHT}
           decelerationRate="fast"
+          nestedScrollEnabled
           scrollEventThrottle={16}
           onScroll={e => { hourScrollY.current = e.nativeEvent.contentOffset.y; schedule(); }}
           contentContainerStyle={{ paddingVertical: pad }}
         >
           {hourValues.map(h => (
-            <View key={h} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
+            <Pressable key={h} onPress={() => selectHour(h)} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
               <Text style={{ fontSize: 22, fontFamily: "Inter_600SemiBold", color: theme.text }}>
                 {String(h).padStart(2, "0")}
               </Text>
-            </View>
+            </Pressable>
           ))}
         </ScrollView>
 
@@ -388,16 +406,17 @@ function DrumRollTimePicker({
           showsVerticalScrollIndicator={false}
           snapToInterval={DRUM_ROW_HEIGHT}
           decelerationRate="fast"
+          nestedScrollEnabled
           scrollEventThrottle={16}
           onScroll={e => { minuteScrollY.current = e.nativeEvent.contentOffset.y; schedule(); }}
           contentContainerStyle={{ paddingVertical: pad }}
         >
           {DRUM_MINUTES.map(m => (
-            <View key={m} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
+            <Pressable key={m} onPress={() => selectMinute(m)} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
               <Text style={{ fontSize: 22, fontFamily: "Inter_600SemiBold", color: theme.text }}>
                 {String(m).padStart(2, "0")}
               </Text>
-            </View>
+            </Pressable>
           ))}
         </ScrollView>
       </View>
