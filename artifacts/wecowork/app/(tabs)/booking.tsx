@@ -288,12 +288,17 @@ function DrumRollTimePicker({
   const minuteRef = useRef<ScrollView>(null);
   const curHour = useRef(selHour);
   const curMinute = useRef(selMinute);
+  const hourScrollY = useRef(selHour === hourValues[0] ? 0 : hourValues.indexOf(selHour) * DRUM_ROW_HEIGHT);
+  const minuteScrollY = useRef(selMinute === 0 ? 0 : DRUM_ROW_HEIGHT);
+  const commitTimer = useRef<ReturnType<typeof setTimeout>>();
 
   useEffect(() => {
     curHour.current = selHour;
     curMinute.current = selMinute;
     const hIdx = hourValues.indexOf(selHour);
     const mIdx = DRUM_MINUTES.indexOf(selMinute);
+    hourScrollY.current = hIdx >= 0 ? hIdx * DRUM_ROW_HEIGHT : hourScrollY.current;
+    minuteScrollY.current = mIdx >= 0 ? mIdx * DRUM_ROW_HEIGHT : minuteScrollY.current;
     const t = setTimeout(() => {
       if (hIdx >= 0) hourRef.current?.scrollTo({ y: hIdx * DRUM_ROW_HEIGHT, animated: false });
       if (mIdx >= 0) minuteRef.current?.scrollTo({ y: mIdx * DRUM_ROW_HEIGHT, animated: false });
@@ -301,20 +306,22 @@ function DrumRollTimePicker({
     return () => clearTimeout(t);
   }, [value]);
 
-  const handleScroll = (offsetY: number, col: "h" | "m") => {
-    const idx = Math.round(offsetY / DRUM_ROW_HEIGHT);
-    if (col === "h") {
-      const clamped = Math.max(0, Math.min(idx, hourValues.length - 1));
-      curHour.current = hourValues[clamped];
-    } else {
-      const clamped = Math.max(0, Math.min(idx, DRUM_MINUTES.length - 1));
-      curMinute.current = DRUM_MINUTES[clamped];
-    }
+  const commit = () => {
+    const hIdx = Math.round(hourScrollY.current / DRUM_ROW_HEIGHT);
+    const mIdx = Math.round(minuteScrollY.current / DRUM_ROW_HEIGHT);
+    const hClamped = Math.max(0, Math.min(hIdx, hourValues.length - 1));
+    const mClamped = Math.max(0, Math.min(mIdx, DRUM_MINUTES.length - 1));
+    curHour.current = hourValues[hClamped];
+    curMinute.current = DRUM_MINUTES[mClamped];
+    hourRef.current?.scrollTo({ y: hClamped * DRUM_ROW_HEIGHT, animated: true });
+    minuteRef.current?.scrollTo({ y: mClamped * DRUM_ROW_HEIGHT, animated: true });
     onChange(curHour.current + curMinute.current / 60);
   };
 
-  const scrollHandler = (col: "h" | "m") => (e: { nativeEvent: { contentOffset: { y: number } } }) =>
-    handleScroll(e.nativeEvent.contentOffset.y, col);
+  const schedule = () => {
+    if (commitTimer.current) clearTimeout(commitTimer.current);
+    commitTimer.current = setTimeout(commit, 120);
+  };
 
   const pad = (DRUM_HEIGHT - DRUM_ROW_HEIGHT) / 2;
   const bg = theme.backgroundCard;
@@ -356,8 +363,8 @@ function DrumRollTimePicker({
           showsVerticalScrollIndicator={false}
           snapToInterval={DRUM_ROW_HEIGHT}
           decelerationRate="fast"
-          onMomentumScrollEnd={scrollHandler("h")}
-          onScrollEndDrag={scrollHandler("h")}
+          scrollEventThrottle={16}
+          onScroll={e => { hourScrollY.current = e.nativeEvent.contentOffset.y; schedule(); }}
           contentContainerStyle={{ paddingVertical: pad }}
         >
           {hourValues.map(h => (
@@ -381,8 +388,8 @@ function DrumRollTimePicker({
           showsVerticalScrollIndicator={false}
           snapToInterval={DRUM_ROW_HEIGHT}
           decelerationRate="fast"
-          onMomentumScrollEnd={scrollHandler("m")}
-          onScrollEndDrag={scrollHandler("m")}
+          scrollEventThrottle={16}
+          onScroll={e => { minuteScrollY.current = e.nativeEvent.contentOffset.y; schedule(); }}
           contentContainerStyle={{ paddingVertical: pad }}
         >
           {DRUM_MINUTES.map(m => (
@@ -728,7 +735,7 @@ export default function BookingScreen() {
               />
             </View>
 
-            <View style={{ flexDirection: "row", gap: 12, marginBottom: 8 }}>
+            <View style={{ flexDirection: "row", marginBottom: 8 }}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.inputLabel, { color: theme.textSecondary, marginBottom: 6 }]}>Start</Text>
                 <DrumRollTimePicker
@@ -742,6 +749,8 @@ export default function BookingScreen() {
                   theme={theme}
                 />
               </View>
+              {/* Divider */}
+              <View style={{ width: 1, backgroundColor: theme.border, marginHorizontal: 12, alignSelf: "stretch" }} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.inputLabel, { color: theme.textSecondary, marginBottom: 6 }]}>Slut</Text>
                 <DrumRollTimePicker
