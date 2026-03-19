@@ -281,38 +281,67 @@ function DrumRollTimePicker({
   hourValues: number[];
   theme: ThemeType;
 }) {
-  const selHour = Math.floor(value);
-  const selMinute = Math.round((value % 1) * 60);
+  const initHour = Math.floor(value);
+  const initMinute = Math.round((value % 1) * 60);
+  const initHourIdx = Math.max(0, hourValues.indexOf(initHour));
+  const initMinuteIdx = Math.max(0, DRUM_MINUTES.indexOf(initMinute));
 
   const hourRef = useRef<ScrollView>(null);
   const minuteRef = useRef<ScrollView>(null);
-  const curHour = useRef(selHour);
-  const curMinute = useRef(selMinute);
-  const hourScrollY = useRef(selHour === hourValues[0] ? 0 : hourValues.indexOf(selHour) * DRUM_ROW_HEIGHT);
-  const minuteScrollY = useRef(selMinute === 0 ? 0 : DRUM_ROW_HEIGHT);
+  const curHour = useRef(initHour);
+  const curMinute = useRef(initMinute);
+  const hourScrollY = useRef(initHourIdx * DRUM_ROW_HEIGHT);
+  const minuteScrollY = useRef(initMinuteIdx * DRUM_ROW_HEIGHT);
   const commitTimer = useRef<ReturnType<typeof setTimeout>>();
 
+  // Live scroll tracking for real-time visual highlight
+  const [hourCenterY, setHourCenterY] = useState(initHourIdx * DRUM_ROW_HEIGHT);
+  const [minuteCenterY, setMinuteCenterY] = useState(initMinuteIdx * DRUM_ROW_HEIGHT);
+
+  // Sync scroll position when value changes externally (e.g. tap on timeline)
+  const prevValue = useRef(value);
   useEffect(() => {
-    curHour.current = selHour;
-    curMinute.current = selMinute;
-    const hIdx = hourValues.indexOf(selHour);
-    const mIdx = DRUM_MINUTES.indexOf(selMinute);
-    hourScrollY.current = hIdx >= 0 ? hIdx * DRUM_ROW_HEIGHT : hourScrollY.current;
-    minuteScrollY.current = mIdx >= 0 ? mIdx * DRUM_ROW_HEIGHT : minuteScrollY.current;
+    if (prevValue.current === value) return;
+    prevValue.current = value;
+    const h = Math.floor(value);
+    const m = Math.round((value % 1) * 60);
+    curHour.current = h;
+    curMinute.current = m;
+    const hIdx = Math.max(0, hourValues.indexOf(h));
+    const mIdx = Math.max(0, DRUM_MINUTES.indexOf(m));
+    const hY = hIdx * DRUM_ROW_HEIGHT;
+    const mY = mIdx * DRUM_ROW_HEIGHT;
+    hourScrollY.current = hY;
+    minuteScrollY.current = mY;
+    setHourCenterY(hY);
+    setMinuteCenterY(mY);
     const t = setTimeout(() => {
-      if (hIdx >= 0) hourRef.current?.scrollTo({ y: hIdx * DRUM_ROW_HEIGHT, animated: false });
-      if (mIdx >= 0) minuteRef.current?.scrollTo({ y: mIdx * DRUM_ROW_HEIGHT, animated: false });
-    }, 50);
+      hourRef.current?.scrollTo({ y: hY, animated: false });
+      minuteRef.current?.scrollTo({ y: mY, animated: false });
+    }, 30);
     return () => clearTimeout(t);
   }, [value]);
 
-  const selectHour = (h: number) => {
+  // Initial scroll on mount
+  useEffect(() => {
+    const hY = initHourIdx * DRUM_ROW_HEIGHT;
+    const mY = initMinuteIdx * DRUM_ROW_HEIGHT;
+    const t = setTimeout(() => {
+      hourRef.current?.scrollTo({ y: hY, animated: false });
+      minuteRef.current?.scrollTo({ y: mY, animated: false });
+    }, 30);
+    return () => clearTimeout(t);
+  }, []);
+
+  const selectHour = (h: number, scrollY?: number) => {
     if (commitTimer.current) clearTimeout(commitTimer.current);
     const hIdx = hourValues.indexOf(h);
     if (hIdx < 0) return;
-    hourScrollY.current = hIdx * DRUM_ROW_HEIGHT;
+    const y = hIdx * DRUM_ROW_HEIGHT;
+    hourScrollY.current = y;
+    setHourCenterY(y);
     curHour.current = h;
-    hourRef.current?.scrollTo({ y: hIdx * DRUM_ROW_HEIGHT, animated: true });
+    hourRef.current?.scrollTo({ y, animated: scrollY === undefined });
     onChange(curHour.current + curMinute.current / 60);
   };
 
@@ -320,9 +349,11 @@ function DrumRollTimePicker({
     if (commitTimer.current) clearTimeout(commitTimer.current);
     const mIdx = DRUM_MINUTES.indexOf(m);
     if (mIdx < 0) return;
-    minuteScrollY.current = mIdx * DRUM_ROW_HEIGHT;
+    const y = mIdx * DRUM_ROW_HEIGHT;
+    minuteScrollY.current = y;
+    setMinuteCenterY(y);
     curMinute.current = m;
-    minuteRef.current?.scrollTo({ y: mIdx * DRUM_ROW_HEIGHT, animated: true });
+    minuteRef.current?.scrollTo({ y, animated: true });
     onChange(curHour.current + m / 60);
   };
 
@@ -331,8 +362,19 @@ function DrumRollTimePicker({
     const mIdx = Math.round(minuteScrollY.current / DRUM_ROW_HEIGHT);
     const hClamped = Math.max(0, Math.min(hIdx, hourValues.length - 1));
     const mClamped = Math.max(0, Math.min(mIdx, DRUM_MINUTES.length - 1));
-    selectHour(hourValues[hClamped]);
-    selectMinute(DRUM_MINUTES[mClamped]);
+    const h = hourValues[hClamped];
+    const m = DRUM_MINUTES[mClamped];
+    curHour.current = h;
+    curMinute.current = m;
+    const hY = hClamped * DRUM_ROW_HEIGHT;
+    const mY = mClamped * DRUM_ROW_HEIGHT;
+    hourScrollY.current = hY;
+    minuteScrollY.current = mY;
+    setHourCenterY(hY);
+    setMinuteCenterY(mY);
+    hourRef.current?.scrollTo({ y: hY, animated: true });
+    minuteRef.current?.scrollTo({ y: mY, animated: true });
+    onChange(h + m / 60);
   };
 
   const schedule = () => {
@@ -343,33 +385,37 @@ function DrumRollTimePicker({
   const pad = (DRUM_HEIGHT - DRUM_ROW_HEIGHT) / 2;
   const bg = theme.backgroundCard;
 
+  // Compute which hour/minute index is currently "centered"
+  const centeredHourIdx = Math.round(hourCenterY / DRUM_ROW_HEIGHT);
+  const centeredMinuteIdx = Math.round(minuteCenterY / DRUM_ROW_HEIGHT);
+
   return (
     <View style={{ height: DRUM_HEIGHT, overflow: "hidden", position: "relative" }}>
-      {/* Selection highlight bar */}
+      {/* Selection highlight capsule */}
       <View
         pointerEvents="none"
         style={{
           position: "absolute",
           top: pad,
-          left: 0,
-          right: 0,
+          left: 6,
+          right: 6,
           height: DRUM_ROW_HEIGHT,
           backgroundColor: theme.backgroundSecondary,
-          borderRadius: 12,
+          borderRadius: 10,
           zIndex: 2,
         }}
       />
       {/* Top fade */}
       <LinearGradient
-        colors={[bg, "transparent"] as [string, string]}
+        colors={[bg + "FF", bg + "00"] as [string, string]}
         pointerEvents="none"
-        style={{ position: "absolute", top: 0, left: 0, right: 0, height: pad, zIndex: 3 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, height: pad + 8, zIndex: 3 }}
       />
       {/* Bottom fade */}
       <LinearGradient
-        colors={["transparent", bg] as [string, string]}
+        colors={[bg + "00", bg + "FF"] as [string, string]}
         pointerEvents="none"
-        style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: pad, zIndex: 3 }}
+        style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: pad + 8, zIndex: 3 }}
       />
 
       <View style={{ flexDirection: "row", height: DRUM_HEIGHT }}>
@@ -382,16 +428,26 @@ function DrumRollTimePicker({
           decelerationRate="fast"
           nestedScrollEnabled
           scrollEventThrottle={16}
-          onScroll={e => { hourScrollY.current = e.nativeEvent.contentOffset.y; schedule(); }}
-          onMomentumScrollEnd={() => commit()}
-          onScrollEndDrag={() => schedule()}
+          onScroll={e => {
+            const y = e.nativeEvent.contentOffset.y;
+            hourScrollY.current = y;
+            setHourCenterY(y);
+            schedule();
+          }}
+          onMomentumScrollEnd={commit}
+          onScrollEndDrag={schedule}
           contentContainerStyle={{ paddingVertical: pad }}
         >
-          {hourValues.map(h => {
-            const sel = h === selHour;
+          {hourValues.map((h, idx) => {
+            const isCentered = idx === centeredHourIdx;
             return (
               <Pressable key={h} onPress={() => selectHour(h)} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
-                <Text style={{ fontSize: sel ? 26 : 19, fontFamily: sel ? "Inter_700Bold" : "Inter_400Regular", color: sel ? theme.text : theme.textMuted, opacity: sel ? 1 : 0.55 }}>
+                <Text style={{
+                  fontSize: isCentered ? 24 : 18,
+                  fontFamily: isCentered ? "Inter_700Bold" : "Inter_400Regular",
+                  color: isCentered ? theme.text : theme.textMuted,
+                  opacity: isCentered ? 1 : 0.45,
+                }}>
                   {String(h).padStart(2, "0")}
                 </Text>
               </Pressable>
@@ -400,7 +456,7 @@ function DrumRollTimePicker({
         </ScrollView>
 
         {/* Colon */}
-        <View style={{ width: 24, justifyContent: "center", alignItems: "center" }}>
+        <View style={{ width: 20, justifyContent: "center", alignItems: "center" }}>
           <Text style={{ fontSize: 22, fontFamily: "Inter_700Bold", color: theme.text }}>:</Text>
         </View>
 
@@ -413,16 +469,26 @@ function DrumRollTimePicker({
           decelerationRate="fast"
           nestedScrollEnabled
           scrollEventThrottle={16}
-          onScroll={e => { minuteScrollY.current = e.nativeEvent.contentOffset.y; schedule(); }}
-          onMomentumScrollEnd={() => commit()}
-          onScrollEndDrag={() => schedule()}
+          onScroll={e => {
+            const y = e.nativeEvent.contentOffset.y;
+            minuteScrollY.current = y;
+            setMinuteCenterY(y);
+            schedule();
+          }}
+          onMomentumScrollEnd={commit}
+          onScrollEndDrag={schedule}
           contentContainerStyle={{ paddingVertical: pad }}
         >
-          {DRUM_MINUTES.map(m => {
-            const sel = m === selMinute;
+          {DRUM_MINUTES.map((m, idx) => {
+            const isCentered = idx === centeredMinuteIdx;
             return (
               <Pressable key={m} onPress={() => selectMinute(m)} style={{ height: DRUM_ROW_HEIGHT, justifyContent: "center", alignItems: "center" }}>
-                <Text style={{ fontSize: sel ? 26 : 19, fontFamily: sel ? "Inter_700Bold" : "Inter_400Regular", color: sel ? theme.text : theme.textMuted, opacity: sel ? 1 : 0.55 }}>
+                <Text style={{
+                  fontSize: isCentered ? 24 : 18,
+                  fontFamily: isCentered ? "Inter_700Bold" : "Inter_400Regular",
+                  color: isCentered ? theme.text : theme.textMuted,
+                  opacity: isCentered ? 1 : 0.45,
+                }}>
                   {String(m).padStart(2, "0")}
                 </Text>
               </Pressable>
