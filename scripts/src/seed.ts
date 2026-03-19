@@ -93,15 +93,6 @@ async function seed() {
       isAvailable: true,
     },
     {
-      name: "Konferencelokale",
-      description: "Stort konferencelokale til workshops og større arrangementer.",
-      type: "meeting",
-      capacity: 20,
-      hourlyRate: null,
-      amenities: ["Projektor", "Lydanlæg", "Videokonference", "Catering"],
-      isAvailable: true,
-    },
-    {
       name: "Podcastrum",
       description: "Professionelt podcaststudie med alt udstyr til optagelse og streaming.",
       type: "podcast",
@@ -152,7 +143,7 @@ async function seed() {
       title: "Netværksmøde: Startup Edition",
       description: "Månedligt netværksmøde med fokus på startups og iværksætteri. Mød dine medlejere og udvid dit netværk over et glas vin.",
       date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      location: "Konferencelokalet",
+      location: "Mødelokale A",
     },
     {
       title: "Workshop: AI i din forretning",
