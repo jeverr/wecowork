@@ -61,6 +61,23 @@ const TIMELINE_END = 20;
 const TIMELINE_HOURS = Array.from({ length: TIMELINE_END - TIMELINE_START + 1 }, (_, i) => TIMELINE_START + i);
 const LABEL_WIDTH = 54;
 
+const getMondayOfWeek = (offset: number): Date => {
+  const today = new Date();
+  const dow = today.getDay();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - (dow === 0 ? 6 : dow - 1) + offset * 7);
+  monday.setHours(0, 0, 0, 0);
+  return monday;
+};
+
+const getISOWeek = (date: Date): number => {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+};
+
 type ThemeType = (typeof Colors)["light"];
 
 function BookingTimeline({
@@ -259,6 +276,7 @@ export default function BookingScreen() {
   const queryClient = useQueryClient();
 
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [weekOffset, setWeekOffset] = useState(0);
   const [showBookModal, setShowBookModal] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [bookingTitle, setBookingTitle] = useState("");
@@ -356,13 +374,12 @@ export default function BookingScreen() {
   };
 
   const getDayItems = () => {
-    const days = [];
-    for (let i = -1; i <= 5; i++) {
-      const d = new Date();
-      d.setDate(d.getDate() + i);
-      days.push(d);
-    }
-    return days;
+    const monday = getMondayOfWeek(weekOffset);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      return d;
+    });
   };
 
   return (
@@ -371,6 +388,31 @@ export default function BookingScreen() {
       <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: theme.backgroundCard, borderBottomColor: theme.border }]}>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Booking</Text>
         <Text style={[styles.headerSub, { color: theme.textMuted }]}>Book møde- og podcastrum</Text>
+
+        {/* Week selector */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4, paddingHorizontal: 2 }} style={{ marginBottom: 10 }}>
+          {Array.from({ length: 12 }, (_, i) => i).map(offset => {
+            const monday = getMondayOfWeek(offset);
+            const weekNum = getISOWeek(monday);
+            const isSelected = weekOffset === offset;
+            return (
+              <Pressable
+                key={offset}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setWeekOffset(offset);
+                  const newMonday = getMondayOfWeek(offset);
+                  setSelectedDate(new Date(newMonday));
+                }}
+                style={[styles.weekPill, { backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary }]}
+              >
+                <Text style={[styles.weekPillText, { color: isSelected ? "#FFFFFF" : theme.textMuted }]}>
+                  Uge {weekNum}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         {/* Date picker */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.datePicker} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
@@ -680,6 +722,8 @@ const styles = StyleSheet.create({
   },
   dayName: { fontSize: 11, fontFamily: "Inter_500Medium", textTransform: "capitalize" },
   dayNum: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  weekPill: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20 },
+  weekPillText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   tabBar: {
     flexDirection: "row",
     borderRadius: 10,
