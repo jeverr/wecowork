@@ -1,5 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Alert,
@@ -316,6 +317,7 @@ function DrumRollTimePicker({
     handleScroll(e.nativeEvent.contentOffset.y, col);
 
   const pad = (DRUM_HEIGHT - DRUM_ROW_HEIGHT) / 2;
+  const bg = theme.backgroundCard;
 
   return (
     <View style={{ height: DRUM_HEIGHT, overflow: "hidden", position: "relative" }}>
@@ -332,6 +334,18 @@ function DrumRollTimePicker({
           borderRadius: 12,
           zIndex: 2,
         }}
+      />
+      {/* Top fade */}
+      <LinearGradient
+        colors={[bg, "transparent"] as [string, string]}
+        pointerEvents="none"
+        style={{ position: "absolute", top: 0, left: 0, right: 0, height: pad, zIndex: 3 }}
+      />
+      {/* Bottom fade */}
+      <LinearGradient
+        colors={["transparent", bg] as [string, string]}
+        pointerEvents="none"
+        style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: pad, zIndex: 3 }}
       />
 
       <View style={{ flexDirection: "row", height: DRUM_HEIGHT }}>
@@ -734,7 +748,8 @@ export default function BookingScreen() {
                   value={endHour}
                   onChange={h => {
                     Haptics.selectionAsync();
-                    const safe = h > startHour ? h : startHour + 0.5;
+                    const bounded = Math.min(h, TIMELINE_END);
+                    const safe = bounded > startHour ? bounded : startHour + 0.5;
                     setEndHour(safe);
                   }}
                   hourValues={END_HOURS}
