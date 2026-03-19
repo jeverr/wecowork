@@ -250,12 +250,7 @@ export default function BookingScreen() {
       {activeTab === "rooms" ? (
         <View style={{ flex: 1 }}>
           {/* Room chip selector */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={[styles.chipRow, { borderBottomColor: theme.border }]}
-            contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 10 }}
-          >
+          <View style={[styles.chipRow, { borderBottomColor: theme.border }]}>
             {rooms.map(room => {
               const isActive = selectedRoomId === room.id;
               return (
@@ -278,7 +273,7 @@ export default function BookingScreen() {
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
 
           {/* Room info bar */}
           {selectedRoom && (
@@ -575,7 +570,14 @@ const styles = StyleSheet.create({
   bookingRoom: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
   bookingUser: { fontSize: 12, fontFamily: "Inter_400Regular" },
   cancelBtn: { padding: 8 },
-  chipRow: { borderBottomWidth: 1, flexShrink: 0 },
+  chipRow: {
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    flexShrink: 0,
+  },
   roomChip: {
     flexDirection: "row",
     alignItems: "center",
