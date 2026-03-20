@@ -81,6 +81,32 @@ const getISOWeek = (date: Date): number => {
   return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
 };
 
+const MONTH_COUNT = 5;
+const WEEK_LOOKAHEAD = 17;
+
+const getMonthsForNav = (): { year: number; month: number; label: string }[] =>
+  Array.from({ length: MONTH_COUNT }, (_, i) => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + i);
+    return {
+      year: d.getFullYear(),
+      month: d.getMonth(),
+      label: d.toLocaleString("da-DK", { month: "long" }),
+    };
+  });
+
+const getWeeksForMonth = (year: number, month: number): number[] => {
+  const result: number[] = [];
+  for (let offset = 0; offset <= WEEK_LOOKAHEAD; offset++) {
+    const monday = getMondayOfWeek(offset);
+    if (monday.getFullYear() === year && monday.getMonth() === month) {
+      result.push(offset);
+    }
+  }
+  return result;
+};
+
 type ThemeType = (typeof Colors)["light"];
 
 function BookingTimeline({
@@ -522,6 +548,7 @@ export default function BookingScreen() {
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [weekOffset, setWeekOffset] = useState(0);
+  const [selectedMonthOffset, setSelectedMonthOffset] = useState(0);
   const [showBookModal, setShowBookModal] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [bookingTitle, setBookingTitle] = useState("");
@@ -618,6 +645,20 @@ export default function BookingScreen() {
     });
   };
 
+  const navMonths = getMonthsForNav();
+
+  const handleMonthSelect = (idx: number) => {
+    Haptics.selectionAsync();
+    setSelectedMonthOffset(idx);
+    const { year, month } = navMonths[idx];
+    const weeksInMonth = getWeeksForMonth(year, month);
+    if (weeksInMonth.length > 0 && !weeksInMonth.includes(weekOffset)) {
+      const first = weeksInMonth[0];
+      setWeekOffset(first);
+      setSelectedDate(new Date(getMondayOfWeek(first)));
+    }
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Header */}
@@ -625,9 +666,27 @@ export default function BookingScreen() {
         <Text style={[styles.headerTitle, { color: theme.text }]}>Booking</Text>
         <Text style={[styles.headerSub, { color: theme.textMuted }]}>Book møde- og podcastrum</Text>
 
-        {/* Week selector */}
+        {/* Month tabs */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4, paddingHorizontal: 2 }} style={{ marginBottom: 8 }}>
+          {navMonths.map((m, idx) => {
+            const isSelected = selectedMonthOffset === idx;
+            return (
+              <Pressable
+                key={idx}
+                onPress={() => handleMonthSelect(idx)}
+                style={[styles.monthPill, { backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary }]}
+              >
+                <Text style={[styles.monthPillText, { color: isSelected ? "#FFFFFF" : theme.textMuted }]}>
+                  {m.label.charAt(0).toUpperCase() + m.label.slice(1)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {/* Week pills for selected month */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4, paddingHorizontal: 2 }} style={{ marginBottom: 10 }}>
-          {Array.from({ length: 12 }, (_, i) => i).map(offset => {
+          {getWeeksForMonth(navMonths[selectedMonthOffset].year, navMonths[selectedMonthOffset].month).map(offset => {
             const monday = getMondayOfWeek(offset);
             const weekNum = getISOWeek(monday);
             const isSelected = weekOffset === offset;
@@ -637,8 +696,7 @@ export default function BookingScreen() {
                 onPress={() => {
                   Haptics.selectionAsync();
                   setWeekOffset(offset);
-                  const newMonday = getMondayOfWeek(offset);
-                  setSelectedDate(new Date(newMonday));
+                  setSelectedDate(new Date(getMondayOfWeek(offset)));
                 }}
                 style={[styles.weekPill, { backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary }]}
               >
@@ -952,6 +1010,8 @@ const styles = StyleSheet.create({
   },
   dayName: { fontSize: 11, fontFamily: "Inter_500Medium", textTransform: "capitalize" },
   dayNum: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  monthPill: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 20 },
+  monthPillText: { fontSize: 14, fontFamily: "Inter_600SemiBold", textTransform: "capitalize" },
   weekPill: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20 },
   weekPillText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   tabBar: {
