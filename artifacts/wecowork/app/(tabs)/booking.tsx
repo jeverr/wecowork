@@ -283,6 +283,8 @@ function DrumRollTimePicker({
   hourValues: number[];
   theme: ThemeType;
 }) {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
   const initHourIdx = Math.max(0, hourValues.indexOf(Math.floor(value)));
   const initMinuteIdx = Math.max(0, DRUM_MINUTES.indexOf(Math.round((value % 1) * 60)));
 
@@ -467,9 +469,9 @@ function DrumRollTimePicker({
           left: 4,
           right: 4,
           height: DRUM_ROW_HEIGHT,
-          backgroundColor: theme.backgroundCard === "#FFFFFF"
-            ? "rgba(0,0,0,0.08)"
-            : "rgba(255,255,255,0.13)",
+          backgroundColor: isDark
+            ? "rgba(255,255,255,0.12)"
+            : "rgba(0,0,0,0.08)",
           borderRadius: 10,
           zIndex: 2,
         }}
