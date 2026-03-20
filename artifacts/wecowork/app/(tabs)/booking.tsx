@@ -846,11 +846,14 @@ export default function BookingScreen() {
             style={[styles.modalSheet, { backgroundColor: theme.backgroundCard, transform: [{ translateY: sheetTranslateY }] }]}
           >
             <Pressable onPress={e => e.stopPropagation()}>
-            <View style={styles.cartHandle} {...modalPanResponder.panHandlers} />
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Book {selectedRoom?.name}</Text>
-            <Text style={[styles.modalDate, { color: theme.textSecondary }]}>
-              {selectedDate.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" })}
-            </Text>
+            {/* Drag zone: handle + title + date — drag anywhere here to dismiss */}
+            <View {...modalPanResponder.panHandlers} style={{ paddingBottom: 8 }}>
+              <View style={styles.cartHandle} />
+              <Text style={[styles.modalTitle, { color: theme.text }]}>Book {selectedRoom?.name}</Text>
+              <Text style={[styles.modalDate, { color: theme.textSecondary }]}>
+                {selectedDate.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" })}
+              </Text>
+            </View>
 
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Titel / formål</Text>
