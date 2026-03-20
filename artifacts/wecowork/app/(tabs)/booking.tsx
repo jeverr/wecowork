@@ -82,7 +82,7 @@ const getISOWeek = (date: Date): number => {
 };
 
 const MONTH_COUNT = 5;
-const WEEK_LOOKAHEAD = 17;
+const WEEK_LOOKAHEAD = 15;
 
 const getMonthsForNav = (): { year: number; month: number; label: string }[] =>
   Array.from({ length: MONTH_COUNT }, (_, i) => {
@@ -548,7 +548,12 @@ export default function BookingScreen() {
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [weekOffset, setWeekOffset] = useState(0);
-  const [selectedMonthOffset, setSelectedMonthOffset] = useState(0);
+  const [selectedMonthOffset, setSelectedMonthOffset] = useState(() => {
+    const monday = getMondayOfWeek(0);
+    const months = getMonthsForNav();
+    const idx = months.findIndex(m => m.year === monday.getFullYear() && m.month === monday.getMonth());
+    return idx >= 0 ? idx : 0;
+  });
   const [showBookModal, setShowBookModal] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [bookingTitle, setBookingTitle] = useState("");
