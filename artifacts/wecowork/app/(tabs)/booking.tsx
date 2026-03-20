@@ -318,6 +318,45 @@ function DrumRollTimePicker({
     setMinuteIdx(Math.max(0, DRUM_MINUTES.indexOf(Math.round((value % 1) * 60))));
   }, [value]);
 
+  // Column refs for web wheel events
+  const hourColRef = useRef<View>(null);
+  const minuteColRef = useRef<View>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const hourEl = hourColRef.current as unknown as HTMLElement | null;
+    const minuteEl = minuteColRef.current as unknown as HTMLElement | null;
+    if (!hourEl || !minuteEl) return;
+
+    const onHourWheel = (e: Event) => {
+      const we = e as WheelEvent;
+      we.preventDefault();
+      if (we.deltaY === 0) return;
+      const step = we.deltaY > 0 ? 1 : -1;
+      const newIdx = Math.max(0, Math.min(hourIdxRef.current + step, hourValuesRef.current.length - 1));
+      hourIdxRef.current = newIdx;
+      setHourIdxRaw(newIdx);
+      onChangeRef.current(hourValuesRef.current[newIdx] + DRUM_MINUTES[minuteIdxRef.current] / 60);
+    };
+    const onMinuteWheel = (e: Event) => {
+      const we = e as WheelEvent;
+      we.preventDefault();
+      if (we.deltaY === 0) return;
+      const step = we.deltaY > 0 ? 1 : -1;
+      const newIdx = Math.max(0, Math.min(minuteIdxRef.current + step, DRUM_MINUTES.length - 1));
+      minuteIdxRef.current = newIdx;
+      setMinuteIdxRaw(newIdx);
+      onChangeRef.current(hourValuesRef.current[hourIdxRef.current] + DRUM_MINUTES[newIdx] / 60);
+    };
+
+    hourEl.addEventListener("wheel", onHourWheel, { passive: false });
+    minuteEl.addEventListener("wheel", onMinuteWheel, { passive: false });
+    return () => {
+      hourEl.removeEventListener("wheel", onHourWheel);
+      minuteEl.removeEventListener("wheel", onMinuteWheel);
+    };
+  }, []);
+
   // Drag state for live visual feedback during pan
   const hourDragStart = useRef(initHourIdx);
   const minuteDragStart = useRef(initMinuteIdx);
@@ -388,9 +427,10 @@ function DrumRollTimePicker({
     values: number[],
     displayIdx: number,
     panHandlers: object,
-    onTap: (idx: number) => void
+    onTap: (idx: number) => void,
+    colRef?: React.RefObject<View>
   ) => (
-    <View style={{ flex: 1, height: DRUM_HEIGHT }} {...panHandlers}>
+    <View ref={colRef} style={{ flex: 1, height: DRUM_HEIGHT }} {...panHandlers}>
       {Array.from({ length: DRUM_VISIBLE }, (_, i) => i - half).map(offset => {
         const itemIdx = displayIdx + offset;
         const isCenter = offset === 0;
@@ -427,7 +467,9 @@ function DrumRollTimePicker({
           left: 4,
           right: 4,
           height: DRUM_ROW_HEIGHT,
-          backgroundColor: theme.backgroundSecondary,
+          backgroundColor: theme.backgroundCard === "#FFFFFF"
+            ? "rgba(0,0,0,0.08)"
+            : "rgba(255,255,255,0.13)",
           borderRadius: 10,
           zIndex: 2,
         }}
@@ -448,7 +490,8 @@ function DrumRollTimePicker({
       <View style={{ flexDirection: "row", height: DRUM_HEIGHT }}>
         {renderColumn(
           hourValues, hourDisplayIdx, hourPan.panHandlers,
-          (idx) => { setHourIdx(idx); Haptics.selectionAsync(); onChange(hourValues[idx] + DRUM_MINUTES[minuteIdxRef.current] / 60); }
+          (idx) => { setHourIdx(idx); Haptics.selectionAsync(); onChange(hourValues[idx] + DRUM_MINUTES[minuteIdxRef.current] / 60); },
+          hourColRef
         )}
         {/* Colon */}
         <View style={{ width: 20, justifyContent: "center", alignItems: "center" }}>
@@ -456,7 +499,8 @@ function DrumRollTimePicker({
         </View>
         {renderColumn(
           DRUM_MINUTES, minuteDisplayIdx, minutePan.panHandlers,
-          (idx) => { setMinuteIdx(idx); Haptics.selectionAsync(); onChange(hourValuesRef.current[hourIdxRef.current] + DRUM_MINUTES[idx] / 60); }
+          (idx) => { setMinuteIdx(idx); Haptics.selectionAsync(); onChange(hourValuesRef.current[hourIdxRef.current] + DRUM_MINUTES[idx] / 60); },
+          minuteColRef
         )}
       </View>
     </View>
