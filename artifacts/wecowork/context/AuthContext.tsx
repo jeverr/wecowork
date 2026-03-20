@@ -1,10 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { Platform } from "react-native";
-
-const API_BASE = Platform.OS === "web"
-  ? "/api"
-  : `${process.env.EXPO_PUBLIC_DOMAIN ?? ""}/api`;
+import { API_BASE } from "@/lib/api";
 
 export interface User {
   id: number;
