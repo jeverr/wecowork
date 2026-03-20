@@ -5,7 +5,7 @@ function getApiBase(): string {
   if (Platform.OS === "web") {
     return "/api";
   }
-  return `${process.env.EXPO_PUBLIC_DOMAIN ?? ""}/api`;
+  return `https://${process.env.EXPO_PUBLIC_DOMAIN ?? ""}/api`;
 }
 
 export const API_BASE = getApiBase();
