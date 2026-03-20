@@ -651,7 +651,22 @@ export default function BookingScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Header */}
       <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: theme.backgroundCard, borderBottomColor: theme.border }]}>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Booking</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Booking</Text>
+          <Pressable
+            onPress={() => { Haptics.selectionAsync(); setActiveTab(activeTab === "mybookings" ? "rooms" : "mybookings"); }}
+            style={{
+              paddingHorizontal: 12,
+              paddingVertical: 5,
+              borderRadius: 20,
+              backgroundColor: activeTab === "mybookings" ? theme.primary : theme.backgroundSecondary,
+            }}
+          >
+            <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: activeTab === "mybookings" ? "#FFFFFF" : theme.textMuted }}>
+              Mine bookinger
+            </Text>
+          </Pressable>
+        </View>
 
         {/* Month tabs */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4, paddingHorizontal: 2 }} style={{ marginBottom: 8 }}>
@@ -704,20 +719,6 @@ export default function BookingScreen() {
           })}
         </ScrollView>
 
-        {/* Tab */}
-        <View style={[styles.tabBar, { backgroundColor: theme.backgroundSecondary }]}>
-          {(["rooms", "mybookings"] as const).map(tab => (
-            <Pressable
-              key={tab}
-              onPress={() => setActiveTab(tab)}
-              style={[styles.tabItem, activeTab === tab && { backgroundColor: theme.backgroundCard }]}
-            >
-              <Text style={[styles.tabText, { color: activeTab === tab ? theme.text : theme.textMuted }]}>
-                {tab === "rooms" ? "Lokaler" : "Mine bookinger"}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
       </View>
 
       {activeTab === "rooms" ? (
