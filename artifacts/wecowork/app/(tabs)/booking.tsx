@@ -635,7 +635,6 @@ export default function BookingScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: theme.backgroundCard, borderBottomColor: theme.border }]}>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Booking</Text>
-        <Text style={[styles.headerSub, { color: theme.textMuted }]}>Book møde- og podcastrum</Text>
 
         {/* Month tabs */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4, paddingHorizontal: 2 }} style={{ marginBottom: 8 }}>
@@ -946,7 +945,7 @@ const styles = StyleSheet.create({
     paddingBottom: 0,
     borderBottomWidth: 1,
   },
-  headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold" },
+  headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold", marginBottom: 10 },
   headerSub: { fontSize: 14, fontFamily: "Inter_400Regular", marginTop: 2, marginBottom: 16 },
   datePicker: { marginHorizontal: -8, marginBottom: 16 },
   dayPill: {
