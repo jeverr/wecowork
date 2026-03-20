@@ -549,6 +549,33 @@ export default function BookingScreen() {
   const [activeTab, setActiveTab] = useState<"rooms" | "mybookings">("rooms");
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
 
+  const sheetTranslateY = useRef(new Animated.Value(0)).current;
+  const closeBookModal = () => {
+    Animated.timing(sheetTranslateY, { toValue: 600, duration: 220, useNativeDriver: true }).start(() => {
+      setShowBookModal(false);
+      sheetTranslateY.setValue(0);
+    });
+  };
+  const modalPanResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 4,
+      onPanResponderMove: (_, g) => {
+        if (g.dy > 0) sheetTranslateY.setValue(g.dy);
+      },
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 80 || g.vy > 0.5) {
+          Animated.timing(sheetTranslateY, { toValue: 600, duration: 200, useNativeDriver: true }).start(() => {
+            setShowBookModal(false);
+            sheetTranslateY.setValue(0);
+          });
+        } else {
+          Animated.spring(sheetTranslateY, { toValue: 0, useNativeDriver: true }).start();
+        }
+      },
+    })
+  ).current;
+
   const START_HOURS = Array.from({ length: TIMELINE_END - TIMELINE_START }, (_, i) => TIMELINE_START + i);
   const END_HOURS = Array.from({ length: TIMELINE_END - TIMELINE_START + 1 }, (_, i) => TIMELINE_START + i);
 
@@ -812,14 +839,14 @@ export default function BookingScreen() {
         visible={showBookModal}
         transparent
         animationType="slide"
-        onRequestClose={() => setShowBookModal(false)}
+        onRequestClose={closeBookModal}
       >
-        <Pressable style={styles.modalOverlay} onPress={() => setShowBookModal(false)}>
-          <Pressable
-            style={[styles.modalSheet, { backgroundColor: theme.backgroundCard }]}
-            onPress={e => e.stopPropagation()}
+        <Pressable style={styles.modalOverlay} onPress={closeBookModal}>
+          <Animated.View
+            style={[styles.modalSheet, { backgroundColor: theme.backgroundCard, transform: [{ translateY: sheetTranslateY }] }]}
           >
-            <View style={styles.cartHandle} />
+            <Pressable onPress={e => e.stopPropagation()}>
+            <View style={styles.cartHandle} {...modalPanResponder.panHandlers} />
             <Text style={[styles.modalTitle, { color: theme.text }]}>Book {selectedRoom?.name}</Text>
             <Text style={[styles.modalDate, { color: theme.textSecondary }]}>
               {selectedDate.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" })}
@@ -885,7 +912,8 @@ export default function BookingScreen() {
               size="lg"
               style={{ marginTop: 12 }}
             />
-          </Pressable>
+            </Pressable>
+          </Animated.View>
         </Pressable>
       </Modal>
 
