@@ -549,11 +549,18 @@ export default function BookingScreen() {
   const [activeTab, setActiveTab] = useState<"rooms" | "mybookings">("rooms");
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
 
-  const sheetTranslateY = useRef(new Animated.Value(0)).current;
+  const sheetTranslateY = useRef(new Animated.Value(600)).current;
+
+  useEffect(() => {
+    if (showBookModal) {
+      sheetTranslateY.setValue(600);
+      Animated.spring(sheetTranslateY, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+    }
+  }, [showBookModal]);
+
   const closeBookModal = () => {
     Animated.timing(sheetTranslateY, { toValue: 600, duration: 220, useNativeDriver: true }).start(() => {
       setShowBookModal(false);
-      sheetTranslateY.setValue(0);
     });
   };
   const modalPanResponder = useRef(
@@ -567,7 +574,6 @@ export default function BookingScreen() {
         if (g.dy > 80 || g.vy > 0.5) {
           Animated.timing(sheetTranslateY, { toValue: 600, duration: 200, useNativeDriver: true }).start(() => {
             setShowBookModal(false);
-            sheetTranslateY.setValue(0);
           });
         } else {
           Animated.spring(sheetTranslateY, { toValue: 0, useNativeDriver: true }).start();
@@ -838,7 +844,7 @@ export default function BookingScreen() {
       <Modal
         visible={showBookModal}
         transparent
-        animationType="slide"
+        animationType="none"
         onRequestClose={closeBookModal}
       >
         <Pressable style={styles.modalOverlay} onPress={closeBookModal}>
