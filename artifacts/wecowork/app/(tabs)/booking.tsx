@@ -93,6 +93,9 @@ function BookingTimeline({
   tabBarHeight,
   onRefresh,
   refreshing,
+  currentUserId,
+  currentUserRole,
+  onDeleteBooking,
 }: {
   bookings: Booking[];
   theme: ThemeType;
@@ -101,6 +104,9 @@ function BookingTimeline({
   tabBarHeight: number;
   onRefresh: () => void;
   refreshing: boolean;
+  currentUserId?: number;
+  currentUserRole?: string;
+  onDeleteBooking?: (booking: Booking) => void;
 }) {
   const [now, setNow] = useState(new Date());
 
@@ -179,11 +185,15 @@ function BookingTimeline({
             const isPodcast = booking.roomName?.toLowerCase().includes("podcast");
             const blockBg = isPodcast ? "#FEF2F2" : theme.accentLight;
             const blockAccent = isPodcast ? "#EF4444" : "#4A90D9";
+            const canDelete = onDeleteBooking && (booking.userId === currentUserId || currentUserRole === "admin");
 
             return (
               <Pressable
                 key={booking.id}
-                onPress={e => e.stopPropagation()}
+                onPress={e => {
+                  e.stopPropagation();
+                  if (canDelete) onDeleteBooking!(booking);
+                }}
                 style={{
                   position: "absolute",
                   top: top + 2,
@@ -196,20 +206,27 @@ function BookingTimeline({
                   borderRadius: 6,
                   padding: 5,
                   overflow: "hidden",
+                  flexDirection: "row",
+                  alignItems: "flex-start",
                 }}
               >
-                <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: blockAccent }} numberOfLines={1}>
-                  {booking.title}
-                </Text>
-                {blockHeight > 32 && (
-                  <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: theme.textSecondary }} numberOfLines={1}>
-                    {`${start.getHours().toString().padStart(2, "0")}:${start.getMinutes().toString().padStart(2, "0")} – ${end.getHours().toString().padStart(2, "0")}:${end.getMinutes().toString().padStart(2, "0")}`}
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: blockAccent }} numberOfLines={1}>
+                    {booking.title}
                   </Text>
-                )}
-                {blockHeight > 56 && (
-                  <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: theme.textMuted }} numberOfLines={1}>
-                    {booking.userName}
-                  </Text>
+                  {blockHeight > 32 && (
+                    <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: theme.textSecondary }} numberOfLines={1}>
+                      {`${start.getHours().toString().padStart(2, "0")}:${start.getMinutes().toString().padStart(2, "0")} – ${end.getHours().toString().padStart(2, "0")}:${end.getMinutes().toString().padStart(2, "0")}`}
+                    </Text>
+                  )}
+                  {blockHeight > 56 && (
+                    <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: theme.textMuted }} numberOfLines={1}>
+                      {booking.userName}
+                    </Text>
+                  )}
+                </View>
+                {canDelete && blockHeight >= 24 && (
+                  <Feather name="trash-2" size={11} color={blockAccent} style={{ opacity: 0.7, marginTop: 1 }} />
                 )}
               </Pressable>
             );
@@ -775,6 +792,9 @@ export default function BookingScreen() {
             tabBarHeight={tabBarHeight}
             onRefresh={() => queryClient.invalidateQueries({ queryKey: ["bookings", selectedRoomId, dateStr] })}
             refreshing={bookingsLoading}
+            currentUserId={user?.id}
+            currentUserRole={user?.role}
+            onDeleteBooking={setDeleteTarget}
           />
 
           {/* Fixed book button */}
