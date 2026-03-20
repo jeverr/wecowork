@@ -748,35 +748,6 @@ export default function BookingScreen() {
             })}
           </View>
 
-          {/* Room info bar */}
-          {selectedRoom && (
-            <View style={[styles.roomInfoBar, { backgroundColor: theme.backgroundCard, borderBottomColor: theme.border }]}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View style={[styles.roomTypeBadge, { backgroundColor: selectedRoom.type === "podcast" ? "#EF444420" : "#4A90D920" }]}>
-                  <Feather
-                    name={selectedRoom.type === "podcast" ? "mic" : "users"}
-                    size={13}
-                    color={selectedRoom.type === "podcast" ? "#EF4444" : theme.accent}
-                  />
-                  <Text style={[styles.roomTypeBadgeText, { color: selectedRoom.type === "podcast" ? "#EF4444" : theme.accent }]}>
-                    {selectedRoom.type === "podcast" ? "Podcast" : "Mødelokale"}
-                  </Text>
-                </View>
-                {selectedRoom.capacity && (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                    <Feather name="users" size={12} color={theme.textMuted} />
-                    <Text style={[styles.roomInfoMeta, { color: theme.textMuted }]}>{selectedRoom.capacity} pers.</Text>
-                  </View>
-                )}
-                {selectedRoom.hourlyRate && (
-                  <Text style={[styles.roomInfoMeta, { color: theme.accent, fontFamily: "Inter_600SemiBold" }]}>
-                    {selectedRoom.hourlyRate} kr./time
-                  </Text>
-                )}
-              </View>
-            </View>
-          )}
-
           {/* Booking timeline */}
           <BookingTimeline
             bookings={sortedBookings}
