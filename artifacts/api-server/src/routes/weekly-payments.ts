@@ -60,7 +60,8 @@ router.get("/current", authenticate, async (req: AuthRequest, res) => {
   const weekStartStr = toDateString(weekStart);
   const weekEndStr = toDateString(weekEnd);
 
-  const purchases = await db.select().from(purchasesTable)
+  // All purchases this week
+  const allPurchases = await db.select().from(purchasesTable)
     .where(and(
       eq(purchasesTable.userId, req.userId!),
       gte(purchasesTable.createdAt, weekStart),
@@ -68,46 +69,43 @@ router.get("/current", authenticate, async (req: AuthRequest, res) => {
     ))
     .orderBy(purchasesTable.createdAt);
 
-  const totalAmount = purchases.reduce((sum, p) => sum + parseFloat(p.totalAmount), 0);
-
-  const payments = await db.select().from(weeklyPaymentsTable)
+  // All payment records this week, newest first
+  const allPayments = await db.select().from(weeklyPaymentsTable)
     .where(and(
       eq(weeklyPaymentsTable.userId, req.userId!),
       eq(weeklyPaymentsTable.weekStart, weekStartStr)
     ))
-    .limit(1);
+    .orderBy(desc(weeklyPaymentsTable.requestedAt));
 
-  const rawPayment = payments.length > 0 ? payments[0] : null;
-  const payment = rawPayment ? mapPayment(rawPayment) : null;
+  // The most recent submitted bill (if any)
+  const lastPayment = allPayments[0] ?? null;
 
-  // If payment is approved but there are purchases made after the approval requestedAt,
-  // treat the current cycle as "open" — a new bill is being built
-  let effectiveStatus: "open" | "pending" | "approved" = payment?.status ?? "open";
-  if (rawPayment?.status === "approved" && rawPayment.requestedAt) {
-    const hasNewPurchases = purchases.some(p => p.createdAt > rawPayment.requestedAt);
-    if (hasNewPurchases) effectiveStatus = "open";
-  }
+  // Open purchases = purchases made after the last bill was submitted
+  const cycleStart = lastPayment ? lastPayment.requestedAt : weekStart;
+  const openPurchases = lastPayment
+    ? allPurchases.filter(p => p.createdAt > cycleStart)
+    : allPurchases;
 
-  // Purchases relevant to the current (unsubmitted) cycle
-  const cycleStart = rawPayment?.status === "approved" ? rawPayment.requestedAt : weekStart;
-  const cyclePurchases = purchases.filter(p => p.createdAt > cycleStart || effectiveStatus !== "open" || !rawPayment);
-  const cycleTotal = effectiveStatus === "open" && rawPayment?.status === "approved"
-    ? cyclePurchases.reduce((sum, p) => sum + parseFloat(p.totalAmount), 0)
-    : totalAmount;
+  // Effective status: if there are open (unsubmitted) purchases → "open"
+  // Otherwise show the last bill's status
+  const effectiveStatus: "open" | "pending" | "approved" =
+    openPurchases.length > 0 ? "open" : (lastPayment?.status ?? "open");
+
+  const openTotal = openPurchases.reduce((sum, p) => sum + parseFloat(p.totalAmount), 0);
 
   res.json({
     weekStart: weekStartStr,
     weekEnd: weekEndStr,
     weekLabel: formatWeekLabel(weekStartStr, weekEndStr),
-    purchases: purchases.map(p => ({
+    purchases: openPurchases.map(p => ({
       id: p.id,
       items: p.items,
       totalAmount: parseFloat(p.totalAmount),
       createdAt: p.createdAt.toISOString(),
     })),
-    totalAmount: cycleTotal,
+    totalAmount: openTotal,
     status: effectiveStatus,
-    payment,
+    payment: lastPayment && effectiveStatus !== "open" ? mapPayment(lastPayment) : null,
   });
 });
 
@@ -116,33 +114,39 @@ router.post("/request", authenticate, async (req: AuthRequest, res) => {
   const weekStartStr = toDateString(weekStart);
   const weekEndStr = toDateString(weekEnd);
 
+  // Find the most recent payment this week (to know where the open cycle starts)
   const existingPayments = await db.select().from(weeklyPaymentsTable)
     .where(and(
       eq(weeklyPaymentsTable.userId, req.userId!),
       eq(weeklyPaymentsTable.weekStart, weekStartStr)
     ))
+    .orderBy(desc(weeklyPaymentsTable.requestedAt))
     .limit(1);
 
-  const existing = existingPayments[0] ?? null;
+  const lastPayment = existingPayments[0] ?? null;
 
-  // Only include purchases made after the last approved requestedAt (new cycle)
-  const cycleStart = existing?.status === "approved" ? existing.requestedAt : weekStart;
-  const purchases = await db.select().from(purchasesTable)
+  // Only include purchases made after the last submitted bill
+  const cycleStart = lastPayment ? lastPayment.requestedAt : weekStart;
+  const allPurchases = await db.select().from(purchasesTable)
     .where(and(
       eq(purchasesTable.userId, req.userId!),
-      gte(purchasesTable.createdAt, cycleStart),
+      gte(purchasesTable.createdAt, weekStart),
       lte(purchasesTable.createdAt, weekEnd)
     ))
     .orderBy(purchasesTable.createdAt);
 
-  if (purchases.length === 0) {
+  const openPurchases = lastPayment
+    ? allPurchases.filter(p => p.createdAt > cycleStart)
+    : allPurchases;
+
+  if (openPurchases.length === 0) {
     res.status(400).json({ error: "Bad Request", message: "Ingen nye køb at indsende" });
     return;
   }
 
-  const totalAmount = purchases.reduce((sum, p) => sum + parseFloat(p.totalAmount), 0);
+  const totalAmount = openPurchases.reduce((sum, p) => sum + parseFloat(p.totalAmount), 0);
 
-  const itemsSnapshot = purchases.map(p => ({
+  const itemsSnapshot = openPurchases.map(p => ({
     purchaseId: p.id,
     date: p.createdAt.toISOString(),
     items: (p.items as PurchaseItem[]).map(i => ({
@@ -153,23 +157,15 @@ router.post("/request", authenticate, async (req: AuthRequest, res) => {
     amount: parseFloat(p.totalAmount),
   }));
 
-  let payment;
-  if (existing) {
-    // Update existing record (pending → refresh totals, approved → restart cycle as pending)
-    [payment] = await db.update(weeklyPaymentsTable)
-      .set({ totalAmount: String(totalAmount), itemsSnapshot, status: "pending", requestedAt: new Date(), approvedAt: null, approvedById: null })
-      .where(eq(weeklyPaymentsTable.id, existing.id))
-      .returning();
-  } else {
-    [payment] = await db.insert(weeklyPaymentsTable).values({
-      userId: req.userId!,
-      weekStart: weekStartStr,
-      weekEnd: weekEndStr,
-      totalAmount: String(totalAmount),
-      itemsSnapshot,
-      status: "pending",
-    }).returning();
-  }
+  // Always insert a fresh pending record for this open cycle
+  const [payment] = await db.insert(weeklyPaymentsTable).values({
+    userId: req.userId!,
+    weekStart: weekStartStr,
+    weekEnd: weekEndStr,
+    totalAmount: String(totalAmount),
+    itemsSnapshot,
+    status: "pending",
+  }).returning();
 
   res.status(200).json(mapPayment(payment));
 });
