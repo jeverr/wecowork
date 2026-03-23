@@ -558,10 +558,10 @@ export default function TrustbarScreen() {
                 <Text style={[styles.confirmCancelText, { color: theme.textSecondary }]}>Annuller</Text>
               </Pressable>
               <Pressable
-                onPress={() => purchaseMutation.mutate(Array.from(cart.values()).map(item => ({ productId: item.product.id, quantity: item.quantity })))}
-                style={styles.confirmBuyBtn}
+                onPress={() => { if (!purchaseMutation.isPending) purchaseMutation.mutate(Array.from(cart.values()).map(item => ({ productId: item.product.id, quantity: item.quantity }))); }}
+                style={[styles.confirmBuyBtn, purchaseMutation.isPending && { opacity: 0.6 }]}
               >
-                <Text style={styles.confirmBuyText}>{purchaseMutation.isPending ? "..." : "Tilføj"}</Text>
+                <Text style={styles.confirmBuyText}>{purchaseMutation.isPending ? "Tilføjer..." : "Tilføj"}</Text>
               </Pressable>
             </View>
           </Pressable>
@@ -669,13 +669,6 @@ const styles = StyleSheet.create({
   adminTabBtn: { padding: 7, borderRadius: 8 },
   pendingBadgeBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20 },
   pendingBadgeText: { fontSize: 13, fontFamily: "Inter_700Bold" },
-  cartBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  cartBadge: {
-    position: "absolute", top: -4, right: -4,
-    backgroundColor: "#EF4444", borderRadius: 10, minWidth: 20, height: 20,
-    alignItems: "center", justifyContent: "center", paddingHorizontal: 4,
-  },
-  cartBadgeText: { color: "#FFFFFF", fontSize: 11, fontFamily: "Inter_700Bold" },
   categoryHeader: {
     fontSize: 13, fontFamily: "Inter_600SemiBold",
     textTransform: "uppercase", letterSpacing: 0.8, marginTop: 20, marginBottom: 10,
@@ -763,32 +756,6 @@ const styles = StyleSheet.create({
     flexDirection: "row", alignItems: "center", gap: 8,
     paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14,
   },
-  // Cart & checkout
-  overlay: {
-    position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end",
-  },
-  cartSheet: {
-    borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingTop: 12,
-    shadowColor: "#000", shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.15, shadowRadius: 20, elevation: 10,
-  },
-  cartHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#D1D5DB", alignSelf: "center", marginBottom: 16 },
-  cartTitle: { fontSize: 20, fontFamily: "Inter_700Bold", marginBottom: 16 },
-  cartItem: { flexDirection: "row", alignItems: "center", paddingVertical: 12, borderBottomWidth: 1 },
-  cartItemName: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },
-  cartItemQty: { fontSize: 14, fontFamily: "Inter_400Regular", marginRight: 12 },
-  cartItemPrice: { fontSize: 15, fontFamily: "Inter_700Bold" },
-  cartTotal: { flexDirection: "row", justifyContent: "space-between", paddingTop: 14, marginTop: 4, borderTopWidth: 1, marginBottom: 8 },
-  cartTotalLabel: { fontSize: 16, fontFamily: "Inter_500Medium" },
-  cartTotalAmount: { fontSize: 20, fontFamily: "Inter_700Bold" },
-  floatingCart: {
-    position: "absolute", left: 24, right: 24, borderRadius: 16, padding: 16,
-    flexDirection: "row", alignItems: "center", gap: 10,
-    shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 6,
-  },
-  floatingCartText: { flex: 1, color: "#FFFFFF", fontSize: 16, fontFamily: "Inter_700Bold" },
-  floatingBadge: { backgroundColor: "rgba(255,255,255,0.3)", borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2 },
-  floatingBadgeText: { color: "#FFFFFF", fontSize: 13, fontFamily: "Inter_700Bold" },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
   editSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingTop: 12, gap: 14 },
   editTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
