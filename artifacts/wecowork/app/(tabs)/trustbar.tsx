@@ -1,5 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
+import { Image } from "expo-image";
 import React, { useState } from "react";
 import {
   FlatList,
@@ -28,6 +30,7 @@ interface Product {
   description?: string;
   price: number;
   category?: string;
+  imageUrl?: string | null;
   stock: number;
   isAvailable: boolean;
 }
@@ -105,6 +108,7 @@ export default function TrustbarScreen() {
   const [editDesc, setEditDesc] = useState("");
   const [editCategory, setEditCategory] = useState("");
   const [editStock, setEditStock] = useState("0");
+  const [editImageUrl, setEditImageUrl] = useState<string | null>(null);
   const [editAvailable, setEditAvailable] = useState(true);
 
   const queryClient = useQueryClient();
@@ -161,10 +165,10 @@ export default function TrustbarScreen() {
   });
 
   const editMutation = useMutation({
-    mutationFn: (data: { id: number; name: string; description: string; price: number; category: string; stock: number; isAvailable: boolean }) =>
+    mutationFn: (data: { id: number; name: string; description: string; price: number; category: string; stock: number; imageUrl: string | null; isAvailable: boolean }) =>
       apiFetch(`/products/${data.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ name: data.name, description: data.description, price: data.price, category: data.category, stock: data.stock, isAvailable: data.isAvailable }),
+        body: JSON.stringify({ name: data.name, description: data.description, price: data.price, category: data.category, stock: data.stock, imageUrl: data.imageUrl, isAvailable: data.isAvailable }),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -173,10 +177,10 @@ export default function TrustbarScreen() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: { name: string; description: string; price: number; category: string; stock: number }) =>
+    mutationFn: (data: { name: string; description: string; price: number; category: string; stock: number; imageUrl: string | null }) =>
       apiFetch("/products", {
         method: "POST",
-        body: JSON.stringify({ name: data.name, description: data.description, price: data.price, category: data.category, stock: data.stock }),
+        body: JSON.stringify({ name: data.name, description: data.description, price: data.price, category: data.category, stock: data.stock, imageUrl: data.imageUrl }),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -197,6 +201,7 @@ export default function TrustbarScreen() {
     setEditingProduct(null);
     setIsCreatingProduct(false);
     setConfirmDeleteProduct(false);
+    setEditImageUrl(null);
   };
 
   const openEdit = (product: Product) => {
@@ -207,6 +212,7 @@ export default function TrustbarScreen() {
     setEditDesc(product.description ?? "");
     setEditCategory(product.category ?? "");
     setEditStock(String(product.stock ?? 0));
+    setEditImageUrl(product.imageUrl ?? null);
     setEditAvailable(product.isAvailable);
     setConfirmDeleteProduct(false);
   };
@@ -218,8 +224,24 @@ export default function TrustbarScreen() {
     setEditDesc("");
     setEditCategory("");
     setEditStock("0");
+    setEditImageUrl(null);
     setEditAvailable(true);
     setIsCreatingProduct(true);
+  };
+
+  const pickProductImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.45,
+      base64: true,
+    });
+    if (!result.canceled && result.assets[0]?.base64) {
+      setEditImageUrl(`data:image/jpeg;base64,${result.assets[0].base64}`);
+    }
   };
 
   const saveEdit = () => {
@@ -227,9 +249,9 @@ export default function TrustbarScreen() {
     if (!editName.trim() || !editPrice || isNaN(price) || price < 0) return;
     const stock = parseInt(editStock) || 0;
     if (isCreatingProduct) {
-      createMutation.mutate({ name: editName.trim(), description: editDesc.trim(), price, category: editCategory.trim(), stock });
+      createMutation.mutate({ name: editName.trim(), description: editDesc.trim(), price, category: editCategory.trim(), stock, imageUrl: editImageUrl });
     } else if (editingProduct) {
-      editMutation.mutate({ id: editingProduct.id, name: editName.trim(), description: editDesc.trim(), price, category: editCategory.trim(), stock, isAvailable: editAvailable });
+      editMutation.mutate({ id: editingProduct.id, name: editName.trim(), description: editDesc.trim(), price, category: editCategory.trim(), stock, imageUrl: editImageUrl, isAvailable: editAvailable });
     }
   };
 
@@ -273,9 +295,13 @@ export default function TrustbarScreen() {
     const locked = isWeekLocked;
     return (
       <View style={[styles.productCard, { backgroundColor: theme.backgroundCard, borderColor: item.isAvailable ? theme.border : theme.borderLight, opacity: item.isAvailable ? 1 : 0.6 }]}>
-        <View style={[styles.productEmoji, { backgroundColor: theme.accentLight }]}>
-          <Feather name="package" size={20} color={theme.accent} />
-        </View>
+        {item.imageUrl ? (
+          <Image source={{ uri: item.imageUrl }} style={styles.productImage} contentFit="cover" />
+        ) : (
+          <View style={[styles.productEmoji, { backgroundColor: theme.accentLight }]}>
+            <Feather name="package" size={20} color={theme.accent} />
+          </View>
+        )}
         <View style={styles.productInfo}>
           <View style={styles.productNameRow}>
             <Text style={[styles.productName, { color: theme.text }]}>{item.name}</Text>
@@ -662,6 +688,24 @@ export default function TrustbarScreen() {
               {isCreatingProduct ? "Nyt produkt" : "Rediger produkt"}
             </Text>
 
+            {/* Image picker */}
+            <Pressable onPress={pickProductImage} style={[styles.imagePicker, { borderColor: theme.border, backgroundColor: theme.background }]}>
+              {editImageUrl ? (
+                <>
+                  <Image source={{ uri: editImageUrl }} style={styles.imagePickerPreview} contentFit="cover" />
+                  <View style={styles.imagePickerOverlay}>
+                    <Feather name="camera" size={16} color="#FFFFFF" />
+                    <Text style={styles.imagePickerOverlayText}>Skift billede</Text>
+                  </View>
+                </>
+              ) : (
+                <View style={styles.imagePickerEmpty}>
+                  <Feather name="image" size={24} color={theme.textMuted} />
+                  <Text style={[styles.imagePickerLabel, { color: theme.textMuted }]}>Tilføj produktbillede</Text>
+                </View>
+              )}
+            </Pressable>
+
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Navn</Text>
               <TextInput
@@ -908,6 +952,20 @@ const styles = StyleSheet.create({
   markPaidTotalAmount: { fontSize: 24, fontFamily: "Inter_700Bold", textAlign: "center", marginTop: 4 },
   productPriceRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 2 },
   stockBadge: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  productImage: { width: 46, height: 46, borderRadius: 12 },
+  imagePicker: {
+    height: 90, borderRadius: 14, borderWidth: 1, borderStyle: "dashed",
+    overflow: "hidden", alignSelf: "stretch",
+  },
+  imagePickerPreview: { width: "100%", height: "100%" },
+  imagePickerOverlay: {
+    position: "absolute", bottom: 0, left: 0, right: 0,
+    backgroundColor: "rgba(0,0,0,0.45)", flexDirection: "row",
+    alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 6,
+  },
+  imagePickerOverlayText: { fontSize: 12, fontFamily: "Inter_500Medium", color: "#FFFFFF" },
+  imagePickerEmpty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6 },
+  imagePickerLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },
   deleteBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12 },
   deleteBtnText: { fontSize: 14, fontFamily: "Inter_500Medium", color: "#EF4444" },
   deleteConfirmRow: { paddingTop: 4 },
