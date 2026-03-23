@@ -106,6 +106,7 @@ router.get("/current", authenticate, async (req: AuthRequest, res) => {
     totalAmount: openTotal,
     status: effectiveStatus,
     payment: lastPayment && effectiveStatus !== "open" ? mapPayment(lastPayment) : null,
+    previousPayments: allPayments.map(p => mapPayment(p)),
   });
 });
 

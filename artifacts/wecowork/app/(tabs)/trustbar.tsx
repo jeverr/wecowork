@@ -79,6 +79,7 @@ interface CurrentWeek {
   totalAmount: number;
   status: "open" | "pending" | "approved";
   payment: WeeklyPayment | null;
+  previousPayments: WeeklyPayment[];
 }
 
 export default function TrustbarScreen() {
@@ -357,72 +358,105 @@ export default function TrustbarScreen() {
 
   const WeeklyBillSection = () => {
     if (!currentWeek) return null;
-    const { weekLabel, purchases, totalAmount, status } = currentWeek;
+    const { weekLabel, purchases, totalAmount, status, previousPayments } = currentWeek;
     const hasNoPurchases = purchases.length === 0;
-
-    const statusColor = status === "approved" ? theme.success : status === "pending" ? theme.warning : theme.accent;
-    const statusBg = status === "approved" ? "#10B98120" : status === "pending" ? "#F59E0B20" : theme.accentLight;
-    const statusText = status === "approved" ? "Betalt ✓" : status === "pending" ? "Afventer godkendelse" : "Åben";
-    const statusIcon: React.ComponentProps<typeof Feather>["name"] =
-      status === "approved" ? "check-circle" : status === "pending" ? "clock" : "circle";
+    const hasPrevious = previousPayments && previousPayments.length > 0;
 
     return (
-      <View style={[styles.billSection, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
-        <View style={styles.billHeader}>
-          <View>
-            <Text style={[styles.billTitle, { color: theme.text }]}>Denne uges regning</Text>
-            <Text style={[styles.billWeek, { color: theme.textMuted }]}>{weekLabel}</Text>
+      <View>
+        {/* Open (current) purchases card */}
+        <View style={[styles.billSection, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+          <View style={styles.billHeader}>
+            <View>
+              <Text style={[styles.billTitle, { color: theme.text }]}>Denne uges regning</Text>
+              <Text style={[styles.billWeek, { color: theme.textMuted }]}>{weekLabel}</Text>
+            </View>
+            <View style={[styles.statusPill, { backgroundColor: theme.accentLight }]}>
+              <Feather name="circle" size={12} color={theme.accent} />
+              <Text style={[styles.statusText, { color: theme.accent }]}>Åben</Text>
+            </View>
           </View>
-          <View style={[styles.statusPill, { backgroundColor: statusBg }]}>
-            <Feather name={statusIcon} size={12} color={statusColor} />
-            <Text style={[styles.statusText, { color: statusColor }]}>{statusText}</Text>
-          </View>
+
+          {hasNoPurchases ? (
+            <Text style={[styles.billEmpty, { color: theme.textMuted }]}>Ingen nye køb endnu.</Text>
+          ) : (
+            <>
+              {purchases.map(p => (
+                <View key={p.id} style={[styles.billRow, { borderBottomColor: theme.borderLight }]}>
+                  <View style={styles.billRowLeft}>
+                    <Text style={[styles.billRowDate, { color: theme.textMuted }]}>
+                      {new Date(p.createdAt).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
+                    </Text>
+                    <Text style={[styles.billRowItems, { color: theme.text }]}>
+                      {(p.items as Array<{ productName: string; quantity: number }>).map(i => `${i.productName} x${i.quantity}`).join(", ")}
+                    </Text>
+                  </View>
+                  <Text style={[styles.billRowAmount, { color: theme.accent }]}>{p.totalAmount.toFixed(2)} kr.</Text>
+                </View>
+              ))}
+              <View style={styles.billTotal}>
+                <Text style={[styles.billTotalLabel, { color: theme.textSecondary }]}>Total</Text>
+                <Text style={[styles.billTotalAmount, { color: theme.text }]}>{totalAmount.toFixed(2)} kr.</Text>
+              </View>
+            </>
+          )}
+
+          {!hasNoPurchases && (
+            <WecoButton
+              title="Marker som betalt"
+              onPress={() => setShowMarkPaidConfirm(true)}
+              fullWidth
+              style={{ marginTop: 12 }}
+            />
+          )}
         </View>
 
-        {hasNoPurchases ? (
-          <Text style={[styles.billEmpty, { color: theme.textMuted }]}>Ingen køb denne uge endnu.</Text>
-        ) : (
-          <>
-            {purchases.map(p => (
-              <View key={p.id} style={[styles.billRow, { borderBottomColor: theme.borderLight }]}>
-                <View style={styles.billRowLeft}>
-                  <Text style={[styles.billRowDate, { color: theme.textMuted }]}>
-                    {new Date(p.createdAt).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
-                  </Text>
-                  <Text style={[styles.billRowItems, { color: theme.text }]}>
-                    {p.items.map(i => `${i.productName} x${i.quantity}`).join(", ")}
+        {/* Previously submitted bills this week */}
+        {hasPrevious && previousPayments.map(prev => {
+          const prevColor = prev.status === "approved" ? theme.success : "#F59E0B";
+          const prevBg = prev.status === "approved" ? "#10B98120" : "#F59E0B20";
+          const prevIcon: React.ComponentProps<typeof Feather>["name"] = prev.status === "approved" ? "check-circle" : "clock";
+          const prevLabel = prev.status === "approved" ? "Betalt ✓" : "Afventer godkendelse";
+          return (
+            <View key={prev.id} style={[styles.billSection, { backgroundColor: theme.backgroundCard, borderColor: theme.border, marginTop: 12 }]}>
+              <View style={styles.billHeader}>
+                <View>
+                  <Text style={[styles.billTitle, { color: theme.text }]}>Indsendt regning</Text>
+                  <Text style={[styles.billWeek, { color: theme.textMuted }]}>
+                    {new Date(prev.requestedAt).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                   </Text>
                 </View>
-                <Text style={[styles.billRowAmount, { color: theme.accent }]}>{p.totalAmount.toFixed(2)} kr.</Text>
+                <View style={[styles.statusPill, { backgroundColor: prevBg }]}>
+                  <Feather name={prevIcon} size={12} color={prevColor} />
+                  <Text style={[styles.statusText, { color: prevColor }]}>{prevLabel}</Text>
+                </View>
               </View>
-            ))}
-            <View style={styles.billTotal}>
-              <Text style={[styles.billTotalLabel, { color: theme.textSecondary }]}>Total</Text>
-              <Text style={[styles.billTotalAmount, { color: theme.text }]}>{totalAmount.toFixed(2)} kr.</Text>
+              {prev.itemsSnapshot.map((snap, idx) => (
+                <View key={idx} style={[styles.billRow, { borderBottomColor: theme.borderLight }]}>
+                  <View style={styles.billRowLeft}>
+                    <Text style={[styles.billRowDate, { color: theme.textMuted }]}>
+                      {new Date(snap.date).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
+                    </Text>
+                    <Text style={[styles.billRowItems, { color: theme.text }]}>
+                      {snap.items.map(i => `${i.productName} x${i.quantity}`).join(", ")}
+                    </Text>
+                  </View>
+                  <Text style={[styles.billRowAmount, { color: theme.accent }]}>{snap.amount.toFixed(2)} kr.</Text>
+                </View>
+              ))}
+              <View style={styles.billTotal}>
+                <Text style={[styles.billTotalLabel, { color: theme.textSecondary }]}>Total</Text>
+                <Text style={[styles.billTotalAmount, { color: theme.text }]}>{prev.totalAmount.toFixed(2)} kr.</Text>
+              </View>
+              {prev.status === "approved" && (
+                <View style={[styles.approvedBanner, { backgroundColor: "#ECFDF5" }]}>
+                  <Feather name="check-circle" size={14} color="#10B981" />
+                  <Text style={styles.approvedBannerText}>Godkendt af admin</Text>
+                </View>
+              )}
             </View>
-          </>
-        )}
-
-        {status === "open" && !hasNoPurchases && (
-          <WecoButton
-            title="Marker som betalt"
-            onPress={() => setShowMarkPaidConfirm(true)}
-            fullWidth
-            style={{ marginTop: 12 }}
-          />
-        )}
-        {status === "pending" && (
-          <View style={[styles.pendingBanner, { backgroundColor: "#FFF7ED" }]}>
-            <Feather name="clock" size={14} color="#F59E0B" />
-            <Text style={styles.pendingBannerText}>Afventer godkendelse fra admin. Du kan stadig foretage nye køb.</Text>
-          </View>
-        )}
-        {status === "approved" && (
-          <View style={[styles.approvedBanner, { backgroundColor: "#ECFDF5" }]}>
-            <Feather name="check-circle" size={14} color="#10B981" />
-            <Text style={styles.approvedBannerText}>Betaling godkendt! Du kan stadig handle — nye køb laver en ny regning.</Text>
-          </View>
-        )}
+          );
+        })}
       </View>
     );
   };
