@@ -136,7 +136,6 @@ export default function TrustbarScreen() {
       queryClient.invalidateQueries({ queryKey: ["purchases"] });
       queryClient.invalidateQueries({ queryKey: ["weekly-current"] });
       setCart(new Map());
-      setShowCart(false);
       setCheckoutConfirm(false);
     },
   });
