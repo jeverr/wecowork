@@ -37,6 +37,10 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
       return;
     }
     const product = products[0];
+    if (product.stock < item.quantity) {
+      res.status(400).json({ error: "Bad Request", message: `${product.name} er udsolgt` });
+      return;
+    }
     const unitPrice = parseFloat(product.price);
     totalAmount += unitPrice * item.quantity;
     purchaseItems.push({

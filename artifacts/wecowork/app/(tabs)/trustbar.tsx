@@ -78,7 +78,6 @@ interface CurrentWeek {
   purchases: WeeklyPurchase[];
   totalAmount: number;
   status: "open" | "pending" | "approved";
-  payment: WeeklyPayment | null;
   previousPayments: WeeklyPayment[];
 }
 
@@ -257,7 +256,6 @@ export default function TrustbarScreen() {
   };
 
   const addToCart = (product: Product) => {
-    if (!currentWeek) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setCart(prev => {
       const next = new Map(prev);
@@ -289,11 +287,9 @@ export default function TrustbarScreen() {
     return acc;
   }, {} as Record<string, Product[]>);
 
-  const isWeekLocked = false;
-
   const renderProduct = ({ item }: { item: Product }) => {
     const cartItem = cart.get(item.id);
-    const locked = isWeekLocked;
+    const outOfStock = !isAdmin && item.isAvailable && item.stock === 0;
     return (
       <View style={[styles.productCard, { backgroundColor: theme.backgroundCard, borderColor: item.isAvailable ? theme.border : theme.borderLight, opacity: item.isAvailable ? 1 : 0.6 }]}>
         {item.imageUrl ? (
@@ -329,7 +325,11 @@ export default function TrustbarScreen() {
             <Pressable onPress={() => openEdit(item)} style={[styles.editBtn, { backgroundColor: theme.accentLight }]}>
               <Feather name="edit-2" size={15} color={theme.accent} />
             </Pressable>
-          ) : item.isAvailable && !locked ? (
+          ) : outOfStock ? (
+            <View style={[styles.unavailableTag, { backgroundColor: "#FEE2E2" }]}>
+              <Text style={[styles.unavailableText, { color: "#EF4444" }]}>Udsolgt</Text>
+            </View>
+          ) : item.isAvailable ? (
             cartItem ? (
               <>
                 <Pressable onPress={() => removeFromCart(item.id)} style={[styles.qtyBtn, { backgroundColor: theme.border }]}>
@@ -624,7 +624,7 @@ export default function TrustbarScreen() {
         <FlatList
           data={allProducts}
           keyExtractor={item => item.id}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: tabBarHeight + (cartCount > 0 && !isWeekLocked ? 140 : 80) }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: tabBarHeight + (cartCount > 0 ? 140 : 80) }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={isLoading} onRefresh={() => { refetch(); refetchWeek(); }} tintColor={theme.accent} />}
           renderItem={({ item }: { item: ProductListItem }) => {
@@ -638,7 +638,7 @@ export default function TrustbarScreen() {
       )}
 
       {/* Sticky "Føj til ugens køb" bar */}
-      {!isAdmin && cartCount > 0 && !isWeekLocked && (
+      {!isAdmin && cartCount > 0 && (
         <View style={[styles.addToWeekBar, { backgroundColor: theme.backgroundCard, borderTopColor: theme.border, bottom: tabBarHeight }]}>
           <Text style={{ flex: 1, fontSize: 15, fontFamily: "Inter_600SemiBold", color: theme.text }}>
             {cartCount} {cartCount === 1 ? "vare" : "varer"} · {cartTotal.toFixed(2)} kr.
@@ -692,7 +692,7 @@ export default function TrustbarScreen() {
             </View>
             <Text style={[styles.confirmTitle, { color: theme.text }]}>Marker som betalt</Text>
             <Text style={[styles.markPaidDesc, { color: theme.textSecondary }]}>
-              Du sender ugens køb til godkendelse. Du kan ikke foretage nye køb, før en admin godkender.
+              Du sender de åbne køb til godkendelse. Du kan stadig handle videre — nye køb danner en ny regning.
             </Text>
             {currentWeek && (
               <View style={[styles.markPaidTotal, { backgroundColor: theme.borderLight }]}>
