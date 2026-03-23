@@ -684,6 +684,7 @@ export default function TrustbarScreen() {
         <Pressable style={styles.modalOverlay} onPress={closeProductModal}>
           <Pressable style={[styles.editSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
             <View style={styles.cartHandle} />
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
             <Text style={[styles.editTitle, { color: theme.text }]}>
               {isCreatingProduct ? "Nyt produkt" : "Rediger produkt"}
             </Text>
@@ -810,6 +811,7 @@ export default function TrustbarScreen() {
                 </Pressable>
               )
             )}
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -920,7 +922,7 @@ const styles = StyleSheet.create({
   },
   cartHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#D1D5DB", alignSelf: "center", marginBottom: 16 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
-  editSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingTop: 12, gap: 14 },
+  editSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 0, maxHeight: "88%" },
   editTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
   inputGroup: { gap: 6 },
   inputLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
