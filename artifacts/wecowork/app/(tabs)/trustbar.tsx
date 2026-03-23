@@ -256,7 +256,7 @@ export default function TrustbarScreen() {
   };
 
   const addToCart = (product: Product) => {
-    if (currentWeek?.status !== "open") return;
+    if (currentWeek?.status === "approved") return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setCart(prev => {
       const next = new Map(prev);
@@ -288,7 +288,7 @@ export default function TrustbarScreen() {
     return acc;
   }, {} as Record<string, Product[]>);
 
-  const isWeekLocked = !isAdmin && currentWeek && (currentWeek.status === "pending" || currentWeek.status === "approved");
+  const isWeekLocked = !isAdmin && currentWeek && currentWeek.status === "approved";
 
   const renderProduct = ({ item }: { item: Product }) => {
     const cartItem = cart.get(item.id);
@@ -403,7 +403,7 @@ export default function TrustbarScreen() {
           </>
         )}
 
-        {status === "open" && !hasNoPurchases && (
+        {(status === "open" || status === "pending") && !hasNoPurchases && (
           <WecoButton
             title="Marker som betalt"
             onPress={() => setShowMarkPaidConfirm(true)}
@@ -414,7 +414,7 @@ export default function TrustbarScreen() {
         {status === "pending" && (
           <View style={[styles.pendingBanner, { backgroundColor: "#FFF7ED" }]}>
             <Feather name="clock" size={14} color="#F59E0B" />
-            <Text style={styles.pendingBannerText}>Afventer godkendelse fra admin. Du kan ikke foretage nye køb.</Text>
+            <Text style={styles.pendingBannerText}>Afventer godkendelse fra admin. Du kan stadig foretage nye køb.</Text>
           </View>
         )}
         {status === "approved" && (

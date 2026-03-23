@@ -54,8 +54,8 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     ))
     .limit(1);
 
-  if (existingPayments.length > 0 && (existingPayments[0].status === "pending" || existingPayments[0].status === "approved")) {
-    res.status(403).json({ error: "Forbidden", message: "Din uge afventer godkendelse. Du kan ikke foretage nye køb." });
+  if (existingPayments.length > 0 && existingPayments[0].status === "approved") {
+    res.status(403).json({ error: "Forbidden", message: "Din uge er afsluttet og godkendt. Du kan ikke foretage nye køb." });
     return;
   }
 

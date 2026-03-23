@@ -109,9 +109,9 @@ router.post("/request", authenticate, async (req: AuthRequest, res) => {
 
   const existing = existingPayments[0] ?? null;
 
-  // Block re-submission if already pending or approved
-  if (existing?.status === "pending" || existing?.status === "approved") {
-    res.status(409).json({ error: "Conflict", message: "Din uge er allerede indsendt til godkendelse" });
+  // Block re-submission if already approved
+  if (existing?.status === "approved") {
+    res.status(409).json({ error: "Conflict", message: "Din uge er allerede godkendt" });
     return;
   }
 
@@ -141,16 +141,25 @@ router.post("/request", authenticate, async (req: AuthRequest, res) => {
     amount: parseFloat(p.totalAmount),
   }));
 
-  const [payment] = await db.insert(weeklyPaymentsTable).values({
-    userId: req.userId!,
-    weekStart: weekStartStr,
-    weekEnd: weekEndStr,
-    totalAmount: String(totalAmount),
-    itemsSnapshot,
-    status: "pending",
-  }).returning();
+  let payment;
+  if (existing?.status === "pending") {
+    // Update existing pending record with latest totals
+    [payment] = await db.update(weeklyPaymentsTable)
+      .set({ totalAmount: String(totalAmount), itemsSnapshot, status: "pending" })
+      .where(eq(weeklyPaymentsTable.id, existing.id))
+      .returning();
+  } else {
+    [payment] = await db.insert(weeklyPaymentsTable).values({
+      userId: req.userId!,
+      weekStart: weekStartStr,
+      weekEnd: weekEndStr,
+      totalAmount: String(totalAmount),
+      itemsSnapshot,
+      status: "pending",
+    }).returning();
+  }
 
-  res.status(201).json(mapPayment(payment));
+  res.status(200).json(mapPayment(payment));
 });
 
 router.get("/history", authenticate, async (req: AuthRequest, res) => {
