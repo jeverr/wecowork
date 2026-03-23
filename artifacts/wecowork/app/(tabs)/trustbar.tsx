@@ -403,7 +403,7 @@ export default function TrustbarScreen() {
           </>
         )}
 
-        {(status === "open" || status === "pending") && !hasNoPurchases && (
+        {status === "open" && !hasNoPurchases && (
           <WecoButton
             title="Marker som betalt"
             onPress={() => setShowMarkPaidConfirm(true)}
