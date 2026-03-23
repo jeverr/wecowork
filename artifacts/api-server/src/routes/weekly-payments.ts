@@ -77,7 +77,23 @@ router.get("/current", authenticate, async (req: AuthRequest, res) => {
     ))
     .limit(1);
 
-  const payment = payments.length > 0 ? mapPayment(payments[0]) : null;
+  const rawPayment = payments.length > 0 ? payments[0] : null;
+  const payment = rawPayment ? mapPayment(rawPayment) : null;
+
+  // If payment is approved but there are purchases made after the approval requestedAt,
+  // treat the current cycle as "open" — a new bill is being built
+  let effectiveStatus: "open" | "pending" | "approved" = payment?.status ?? "open";
+  if (rawPayment?.status === "approved" && rawPayment.requestedAt) {
+    const hasNewPurchases = purchases.some(p => p.createdAt > rawPayment.requestedAt);
+    if (hasNewPurchases) effectiveStatus = "open";
+  }
+
+  // Purchases relevant to the current (unsubmitted) cycle
+  const cycleStart = rawPayment?.status === "approved" ? rawPayment.requestedAt : weekStart;
+  const cyclePurchases = purchases.filter(p => p.createdAt > cycleStart || effectiveStatus !== "open" || !rawPayment);
+  const cycleTotal = effectiveStatus === "open" && rawPayment?.status === "approved"
+    ? cyclePurchases.reduce((sum, p) => sum + parseFloat(p.totalAmount), 0)
+    : totalAmount;
 
   res.json({
     weekStart: weekStartStr,
@@ -89,8 +105,8 @@ router.get("/current", authenticate, async (req: AuthRequest, res) => {
       totalAmount: parseFloat(p.totalAmount),
       createdAt: p.createdAt.toISOString(),
     })),
-    totalAmount,
-    status: payment?.status ?? "open",
+    totalAmount: cycleTotal,
+    status: effectiveStatus,
     payment,
   });
 });
@@ -109,22 +125,18 @@ router.post("/request", authenticate, async (req: AuthRequest, res) => {
 
   const existing = existingPayments[0] ?? null;
 
-  // Block re-submission if already approved
-  if (existing?.status === "approved") {
-    res.status(409).json({ error: "Conflict", message: "Din uge er allerede godkendt" });
-    return;
-  }
-
+  // Only include purchases made after the last approved requestedAt (new cycle)
+  const cycleStart = existing?.status === "approved" ? existing.requestedAt : weekStart;
   const purchases = await db.select().from(purchasesTable)
     .where(and(
       eq(purchasesTable.userId, req.userId!),
-      gte(purchasesTable.createdAt, weekStart),
+      gte(purchasesTable.createdAt, cycleStart),
       lte(purchasesTable.createdAt, weekEnd)
     ))
     .orderBy(purchasesTable.createdAt);
 
   if (purchases.length === 0) {
-    res.status(400).json({ error: "Bad Request", message: "Ingen køb denne uge" });
+    res.status(400).json({ error: "Bad Request", message: "Ingen nye køb at indsende" });
     return;
   }
 
@@ -142,10 +154,10 @@ router.post("/request", authenticate, async (req: AuthRequest, res) => {
   }));
 
   let payment;
-  if (existing?.status === "pending") {
-    // Update existing pending record with latest totals
+  if (existing) {
+    // Update existing record (pending → refresh totals, approved → restart cycle as pending)
     [payment] = await db.update(weeklyPaymentsTable)
-      .set({ totalAmount: String(totalAmount), itemsSnapshot, status: "pending" })
+      .set({ totalAmount: String(totalAmount), itemsSnapshot, status: "pending", requestedAt: new Date(), approvedAt: null, approvedById: null })
       .where(eq(weeklyPaymentsTable.id, existing.id))
       .returning();
   } else {

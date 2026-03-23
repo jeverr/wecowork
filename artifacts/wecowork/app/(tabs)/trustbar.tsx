@@ -256,7 +256,7 @@ export default function TrustbarScreen() {
   };
 
   const addToCart = (product: Product) => {
-    if (currentWeek?.status === "approved") return;
+    if (!currentWeek) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setCart(prev => {
       const next = new Map(prev);
@@ -288,7 +288,7 @@ export default function TrustbarScreen() {
     return acc;
   }, {} as Record<string, Product[]>);
 
-  const isWeekLocked = !isAdmin && currentWeek && currentWeek.status === "approved";
+  const isWeekLocked = false;
 
   const renderProduct = ({ item }: { item: Product }) => {
     const cartItem = cart.get(item.id);
@@ -420,7 +420,7 @@ export default function TrustbarScreen() {
         {status === "approved" && (
           <View style={[styles.approvedBanner, { backgroundColor: "#ECFDF5" }]}>
             <Feather name="check-circle" size={14} color="#10B981" />
-            <Text style={styles.approvedBannerText}>Betaling godkendt! Ingen nye køb mulige denne uge.</Text>
+            <Text style={styles.approvedBannerText}>Betaling godkendt! Du kan stadig handle — nye køb laver en ny regning.</Text>
           </View>
         )}
       </View>
