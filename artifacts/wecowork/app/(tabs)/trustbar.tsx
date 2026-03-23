@@ -522,12 +522,9 @@ export default function TrustbarScreen() {
       {/* Sticky "Føj til ugens køb" bar */}
       {!isAdmin && cartCount > 0 && !isWeekLocked && (
         <View style={[styles.addToWeekBar, { backgroundColor: theme.backgroundCard, borderTopColor: theme.border, bottom: tabBarHeight }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 12, fontFamily: "Inter_400Regular", color: theme.textMuted }}>
-              {cartCount} {cartCount === 1 ? "vare" : "varer"}
-            </Text>
-            <Text style={{ fontSize: 16, fontFamily: "Inter_700Bold", color: theme.text }}>{cartTotal.toFixed(2)} kr.</Text>
-          </View>
+          <Text style={{ flex: 1, fontSize: 15, fontFamily: "Inter_600SemiBold", color: theme.text }}>
+            {cartCount} {cartCount === 1 ? "vare" : "varer"} · {cartTotal.toFixed(2)} kr.
+          </Text>
           <Pressable
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); setCheckoutConfirm(true); }}
             style={[styles.addToWeekBtn, { backgroundColor: theme.primary }]}
