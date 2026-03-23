@@ -96,11 +96,14 @@ export default function TrustbarScreen() {
   const [showMarkPaidConfirm, setShowMarkPaidConfirm] = useState(false);
   const [expandedWeek, setExpandedWeek] = useState<number | null>(null);
 
-  // Admin: edit product state
+  // Admin: edit/create product state
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [isCreatingProduct, setIsCreatingProduct] = useState(false);
+  const [confirmDeleteProduct, setConfirmDeleteProduct] = useState(false);
   const [editName, setEditName] = useState("");
   const [editPrice, setEditPrice] = useState("");
   const [editDesc, setEditDesc] = useState("");
+  const [editCategory, setEditCategory] = useState("");
   const [editAvailable, setEditAvailable] = useState(true);
 
   const queryClient = useQueryClient();
@@ -157,10 +160,10 @@ export default function TrustbarScreen() {
   });
 
   const editMutation = useMutation({
-    mutationFn: (data: { id: number; name: string; description: string; price: number; isAvailable: boolean }) =>
+    mutationFn: (data: { id: number; name: string; description: string; price: number; category: string; isAvailable: boolean }) =>
       apiFetch(`/products/${data.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ name: data.name, description: data.description, price: data.price, isAvailable: data.isAvailable }),
+        body: JSON.stringify({ name: data.name, description: data.description, price: data.price, category: data.category, isAvailable: data.isAvailable }),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -168,26 +171,62 @@ export default function TrustbarScreen() {
     },
   });
 
+  const createMutation = useMutation({
+    mutationFn: (data: { name: string; description: string; price: number; category: string }) =>
+      apiFetch("/products", {
+        method: "POST",
+        body: JSON.stringify({ name: data.name, description: data.description, price: data.price, category: data.category, stock: 0 }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      setIsCreatingProduct(false);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => apiFetch(`/products/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      setEditingProduct(null);
+      setConfirmDeleteProduct(false);
+    },
+  });
+
+  const closeProductModal = () => {
+    setEditingProduct(null);
+    setIsCreatingProduct(false);
+    setConfirmDeleteProduct(false);
+  };
+
   const openEdit = (product: Product) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setEditingProduct(product);
     setEditName(product.name);
     setEditPrice(String(product.price));
     setEditDesc(product.description ?? "");
+    setEditCategory(product.category ?? "");
     setEditAvailable(product.isAvailable);
+    setConfirmDeleteProduct(false);
+  };
+
+  const openCreate = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditName("");
+    setEditPrice("");
+    setEditDesc("");
+    setEditCategory("");
+    setEditAvailable(true);
+    setIsCreatingProduct(true);
   };
 
   const saveEdit = () => {
-    if (!editingProduct || !editName.trim() || !editPrice) return;
     const price = parseFloat(editPrice.replace(",", "."));
-    if (isNaN(price) || price < 0) return;
-    editMutation.mutate({
-      id: editingProduct.id,
-      name: editName.trim(),
-      description: editDesc.trim(),
-      price,
-      isAvailable: editAvailable,
-    });
+    if (!editName.trim() || !editPrice || isNaN(price) || price < 0) return;
+    if (isCreatingProduct) {
+      createMutation.mutate({ name: editName.trim(), description: editDesc.trim(), price, category: editCategory.trim() });
+    } else if (editingProduct) {
+      editMutation.mutate({ id: editingProduct.id, name: editName.trim(), description: editDesc.trim(), price, category: editCategory.trim(), isAvailable: editAvailable });
+    }
   };
 
   const addToCart = (product: Product) => {
@@ -479,6 +518,14 @@ export default function TrustbarScreen() {
                   <Text style={[styles.pendingBadgeText, { color: "#F59E0B" }]}>{pendingPayments.length}</Text>
                 </Pressable>
               )}
+              {adminTab === "products" && (
+                <Pressable
+                  onPress={openCreate}
+                  style={[styles.adminTabBtn, { backgroundColor: theme.accent, borderRadius: 8, paddingHorizontal: 8 }]}
+                >
+                  <Feather name="plus" size={15} color="#fff" />
+                </Pressable>
+              )}
               <View style={[styles.adminTabSwitch, { backgroundColor: theme.borderLight }]}>
                 <Pressable
                   onPress={() => setAdminTab("products")}
@@ -595,12 +642,15 @@ export default function TrustbarScreen() {
       </Modal>
 
 
-      {/* Admin: Edit product modal */}
-      <Modal visible={editingProduct !== null} transparent animationType="slide" onRequestClose={() => setEditingProduct(null)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setEditingProduct(null)}>
+      {/* Admin: Edit / Create product modal */}
+      <Modal visible={editingProduct !== null || isCreatingProduct} transparent animationType="slide" onRequestClose={closeProductModal}>
+        <Pressable style={styles.modalOverlay} onPress={closeProductModal}>
           <Pressable style={[styles.editSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
             <View style={styles.cartHandle} />
-            <Text style={[styles.editTitle, { color: theme.text }]}>Rediger produkt</Text>
+            <Text style={[styles.editTitle, { color: theme.text }]}>
+              {isCreatingProduct ? "Nyt produkt" : "Rediger produkt"}
+            </Text>
+
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Navn</Text>
               <TextInput
@@ -623,6 +673,16 @@ export default function TrustbarScreen() {
               />
             </View>
             <View style={styles.inputGroup}>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Kategori</Text>
+              <TextInput
+                style={[styles.inputField, { backgroundColor: theme.background, color: theme.text, borderColor: theme.border }]}
+                value={editCategory}
+                onChangeText={setEditCategory}
+                placeholder="f.eks. Kaffe, Snacks, Drikkevarer"
+                placeholderTextColor={theme.textMuted}
+              />
+            </View>
+            <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Beskrivelse</Text>
               <TextInput
                 style={[styles.inputField, { backgroundColor: theme.background, color: theme.text, borderColor: theme.border }]}
@@ -632,19 +692,56 @@ export default function TrustbarScreen() {
                 placeholderTextColor={theme.textMuted}
               />
             </View>
-            <View style={[styles.availableRow, { borderColor: theme.border }]}>
-              <View>
-                <Text style={[styles.availableLabel, { color: theme.text }]}>Tilgængeligt</Text>
-                <Text style={[styles.availableSub, { color: theme.textMuted }]}>Vis produktet til lejere</Text>
+
+            {!isCreatingProduct && (
+              <View style={[styles.availableRow, { borderColor: theme.border }]}>
+                <View>
+                  <Text style={[styles.availableLabel, { color: theme.text }]}>Tilgængeligt</Text>
+                  <Text style={[styles.availableSub, { color: theme.textMuted }]}>Vis produktet til lejere</Text>
+                </View>
+                <Switch
+                  value={editAvailable}
+                  onValueChange={setEditAvailable}
+                  trackColor={{ false: theme.border, true: theme.accent }}
+                  thumbColor="#FFFFFF"
+                />
               </View>
-              <Switch
-                value={editAvailable}
-                onValueChange={setEditAvailable}
-                trackColor={{ false: theme.border, true: theme.accent }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-            <WecoButton title="Gem ændringer" onPress={saveEdit} loading={editMutation.isPending} fullWidth size="lg" style={{ marginTop: 8 }} />
+            )}
+
+            <WecoButton
+              title={isCreatingProduct ? "Opret produkt" : "Gem ændringer"}
+              onPress={saveEdit}
+              loading={editMutation.isPending || createMutation.isPending}
+              fullWidth
+              size="lg"
+              style={{ marginTop: 8 }}
+            />
+
+            {!isCreatingProduct && editingProduct && (
+              confirmDeleteProduct ? (
+                <View style={styles.deleteConfirmRow}>
+                  <Text style={[styles.deleteConfirmText, { color: theme.textSecondary }]}>Er du sikker? Dette kan ikke fortrydes.</Text>
+                  <View style={{ flexDirection: "row", gap: 10, marginTop: 10 }}>
+                    <Pressable onPress={() => setConfirmDeleteProduct(false)} style={[styles.confirmCancelBtn, { borderColor: theme.border, flex: 1 }]}>
+                      <Text style={[styles.confirmCancelText, { color: theme.textSecondary }]}>Annuller</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => deleteMutation.mutate(editingProduct.id)}
+                      style={[styles.confirmCancelBtn, { borderColor: "#EF4444", flex: 1 }]}
+                    >
+                      <Text style={[styles.confirmCancelText, { color: "#EF4444" }]}>
+                        {deleteMutation.isPending ? "Sletter..." : "Slet"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <Pressable onPress={() => setConfirmDeleteProduct(true)} style={styles.deleteBtn}>
+                  <Feather name="trash-2" size={14} color="#EF4444" />
+                  <Text style={styles.deleteBtnText}>Slet produkt</Text>
+                </Pressable>
+              )
+            )}
           </Pressable>
         </Pressable>
       </Modal>
@@ -785,4 +882,8 @@ const styles = StyleSheet.create({
   markPaidTotal: { borderRadius: 12, padding: 14, marginBottom: 20 },
   markPaidTotalLabel: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center" },
   markPaidTotalAmount: { fontSize: 24, fontFamily: "Inter_700Bold", textAlign: "center", marginTop: 4 },
+  deleteBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12 },
+  deleteBtnText: { fontSize: 14, fontFamily: "Inter_500Medium", color: "#EF4444" },
+  deleteConfirmRow: { paddingTop: 4 },
+  deleteConfirmText: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center" },
 });
