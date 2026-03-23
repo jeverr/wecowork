@@ -85,11 +85,11 @@ export default function TrustbarScreen() {
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
   const bottomPad = isWeb ? 34 : insets.bottom;
+  const tabBarHeight = isWeb ? 84 : 49 + insets.bottom;
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
 
   const [cart, setCart] = useState<Map<number, CartItem>>(new Map());
-  const [showCart, setShowCart] = useState(false);
   const [checkoutConfirm, setCheckoutConfirm] = useState(false);
   const [adminTab, setAdminTab] = useState<"products" | "payments">("products");
   const [showAdminHistory, setShowAdminHistory] = useState(false);
@@ -469,14 +469,6 @@ export default function TrustbarScreen() {
           </Text>
         </View>
         <View style={styles.headerRight}>
-          {!isAdmin && cartCount > 0 && !isWeekLocked && (
-            <Pressable onPress={() => setShowCart(true)} style={[styles.cartBtn, { backgroundColor: theme.primary }]}>
-              <Feather name="shopping-cart" size={18} color="#FFFFFF" />
-              <View style={styles.cartBadge}>
-                <Text style={styles.cartBadgeText}>{cartCount}</Text>
-              </View>
-            </Pressable>
-          )}
           {isAdmin && (
             <View style={styles.adminHeaderRight}>
               {pendingPayments.length > 0 && adminTab === "products" && (
@@ -515,7 +507,7 @@ export default function TrustbarScreen() {
         <FlatList
           data={allProducts}
           keyExtractor={item => item.id}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: bottomPad + 100 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: tabBarHeight + (cartCount > 0 && !isWeekLocked ? 140 : 80) }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={isLoading} onRefresh={() => { refetch(); refetchWeek(); }} tintColor={theme.accent} />}
           renderItem={({ item }: { item: ProductListItem }) => {
@@ -528,34 +520,30 @@ export default function TrustbarScreen() {
         />
       )}
 
-      {/* Cart sheet */}
-      {showCart && (
-        <Pressable style={styles.overlay} onPress={() => setShowCart(false)}>
-          <Pressable style={[styles.cartSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
-            <View style={styles.cartHandle} />
-            <Text style={[styles.cartTitle, { color: theme.text }]}>Kurv ({cartCount})</Text>
-            {Array.from(cart.values()).map(({ product, quantity }) => (
-              <View key={product.id} style={[styles.cartItem, { borderBottomColor: theme.border }]}>
-                <Text style={[styles.cartItemName, { color: theme.text }]}>{product.name}</Text>
-                <Text style={[styles.cartItemQty, { color: theme.textMuted }]}>x{quantity}</Text>
-                <Text style={[styles.cartItemPrice, { color: theme.accent }]}>{(product.price * quantity).toFixed(2)} kr.</Text>
-              </View>
-            ))}
-            <View style={[styles.cartTotal, { borderTopColor: theme.border }]}>
-              <Text style={[styles.cartTotalLabel, { color: theme.textSecondary }]}>Total</Text>
-              <Text style={[styles.cartTotalAmount, { color: theme.text }]}>{cartTotal.toFixed(2)} kr.</Text>
-            </View>
-            <WecoButton title="Betal nu" onPress={() => { setShowCart(false); setCheckoutConfirm(true); }} fullWidth size="lg" style={{ marginTop: 8 }} />
-            <WecoButton title="Fortsæt med at handle" onPress={() => setShowCart(false)} variant="ghost" fullWidth style={{ marginTop: 8 }} />
+      {/* Sticky "Føj til ugens køb" bar */}
+      {!isAdmin && cartCount > 0 && !isWeekLocked && (
+        <View style={[styles.addToWeekBar, { backgroundColor: theme.backgroundCard, borderTopColor: theme.border, bottom: tabBarHeight }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 12, fontFamily: "Inter_400Regular", color: theme.textMuted }}>
+              {cartCount} {cartCount === 1 ? "vare" : "varer"}
+            </Text>
+            <Text style={{ fontSize: 16, fontFamily: "Inter_700Bold", color: theme.text }}>{cartTotal.toFixed(2)} kr.</Text>
+          </View>
+          <Pressable
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); setCheckoutConfirm(true); }}
+            style={[styles.addToWeekBtn, { backgroundColor: theme.primary }]}
+          >
+            <Feather name="plus-circle" size={16} color="#FFFFFF" />
+            <Text style={{ fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" }}>Føj til ugens køb</Text>
           </Pressable>
-        </Pressable>
+        </View>
       )}
 
       {/* Checkout confirm modal */}
       <Modal visible={checkoutConfirm} transparent animationType="fade" onRequestClose={() => setCheckoutConfirm(false)}>
         <Pressable style={styles.confirmOverlay} onPress={() => setCheckoutConfirm(false)}>
           <Pressable style={[styles.confirmDialog, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]} onPress={e => e.stopPropagation()}>
-            <Text style={[styles.confirmTitle, { color: theme.text }]}>Bekræft køb</Text>
+            <Text style={[styles.confirmTitle, { color: theme.text }]}>Føj til ugens køb</Text>
             {Array.from(cart.values()).map(({ product, quantity }) => (
               <View key={product.id} style={[styles.confirmItem, { borderBottomColor: theme.borderLight }]}>
                 <Text style={[styles.confirmItemName, { color: theme.text }]}>{product.name} x{quantity}</Text>
@@ -574,7 +562,7 @@ export default function TrustbarScreen() {
                 onPress={() => purchaseMutation.mutate(Array.from(cart.values()).map(item => ({ productId: item.product.id, quantity: item.quantity })))}
                 style={styles.confirmBuyBtn}
               >
-                <Text style={styles.confirmBuyText}>{purchaseMutation.isPending ? "..." : "Køb nu"}</Text>
+                <Text style={styles.confirmBuyText}>{purchaseMutation.isPending ? "..." : "Tilføj"}</Text>
               </Pressable>
             </View>
           </Pressable>
@@ -610,19 +598,6 @@ export default function TrustbarScreen() {
         </Pressable>
       </Modal>
 
-      {/* Floating cart button */}
-      {!isAdmin && cartCount > 0 && !showCart && !isWeekLocked && (
-        <Pressable
-          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); setShowCart(true); }}
-          style={[styles.floatingCart, { backgroundColor: theme.primary, bottom: bottomPad + 100 }]}
-        >
-          <Feather name="shopping-cart" size={20} color="#FFFFFF" />
-          <Text style={styles.floatingCartText}>{cartTotal.toFixed(2)} kr.</Text>
-          <View style={styles.floatingBadge}>
-            <Text style={styles.floatingBadgeText}>{cartCount}</Text>
-          </View>
-        </Pressable>
-      )}
 
       {/* Admin: Edit product modal */}
       <Modal visible={editingProduct !== null} transparent animationType="slide" onRequestClose={() => setEditingProduct(null)}>
@@ -777,6 +752,18 @@ const styles = StyleSheet.create({
   snapDate: { fontSize: 11, fontFamily: "Inter_400Regular" },
   snapItems: { fontSize: 13, fontFamily: "Inter_500Medium", marginTop: 1 },
   snapAmount: { fontSize: 13, fontFamily: "Inter_700Bold", marginTop: 2 },
+  // Add-to-week sticky bar
+  addToWeekBar: {
+    position: "absolute", left: 0, right: 0,
+    flexDirection: "row", alignItems: "center", gap: 12,
+    paddingHorizontal: 20, paddingVertical: 12,
+    borderTopWidth: 1,
+    shadowColor: "#000", shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 6,
+  },
+  addToWeekBtn: {
+    flexDirection: "row", alignItems: "center", gap: 8,
+    paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14,
+  },
   // Cart & checkout
   overlay: {
     position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
