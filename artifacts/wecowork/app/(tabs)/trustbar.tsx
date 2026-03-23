@@ -104,6 +104,7 @@ export default function TrustbarScreen() {
   const [editPrice, setEditPrice] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const [editCategory, setEditCategory] = useState("");
+  const [editStock, setEditStock] = useState("0");
   const [editAvailable, setEditAvailable] = useState(true);
 
   const queryClient = useQueryClient();
@@ -160,10 +161,10 @@ export default function TrustbarScreen() {
   });
 
   const editMutation = useMutation({
-    mutationFn: (data: { id: number; name: string; description: string; price: number; category: string; isAvailable: boolean }) =>
+    mutationFn: (data: { id: number; name: string; description: string; price: number; category: string; stock: number; isAvailable: boolean }) =>
       apiFetch(`/products/${data.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ name: data.name, description: data.description, price: data.price, category: data.category, isAvailable: data.isAvailable }),
+        body: JSON.stringify({ name: data.name, description: data.description, price: data.price, category: data.category, stock: data.stock, isAvailable: data.isAvailable }),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -172,10 +173,10 @@ export default function TrustbarScreen() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: { name: string; description: string; price: number; category: string }) =>
+    mutationFn: (data: { name: string; description: string; price: number; category: string; stock: number }) =>
       apiFetch("/products", {
         method: "POST",
-        body: JSON.stringify({ name: data.name, description: data.description, price: data.price, category: data.category, stock: 0 }),
+        body: JSON.stringify({ name: data.name, description: data.description, price: data.price, category: data.category, stock: data.stock }),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -205,6 +206,7 @@ export default function TrustbarScreen() {
     setEditPrice(String(product.price));
     setEditDesc(product.description ?? "");
     setEditCategory(product.category ?? "");
+    setEditStock(String(product.stock ?? 0));
     setEditAvailable(product.isAvailable);
     setConfirmDeleteProduct(false);
   };
@@ -215,6 +217,7 @@ export default function TrustbarScreen() {
     setEditPrice("");
     setEditDesc("");
     setEditCategory("");
+    setEditStock("0");
     setEditAvailable(true);
     setIsCreatingProduct(true);
   };
@@ -222,10 +225,11 @@ export default function TrustbarScreen() {
   const saveEdit = () => {
     const price = parseFloat(editPrice.replace(",", "."));
     if (!editName.trim() || !editPrice || isNaN(price) || price < 0) return;
+    const stock = parseInt(editStock) || 0;
     if (isCreatingProduct) {
-      createMutation.mutate({ name: editName.trim(), description: editDesc.trim(), price, category: editCategory.trim() });
+      createMutation.mutate({ name: editName.trim(), description: editDesc.trim(), price, category: editCategory.trim(), stock });
     } else if (editingProduct) {
-      editMutation.mutate({ id: editingProduct.id, name: editName.trim(), description: editDesc.trim(), price, category: editCategory.trim(), isAvailable: editAvailable });
+      editMutation.mutate({ id: editingProduct.id, name: editName.trim(), description: editDesc.trim(), price, category: editCategory.trim(), stock, isAvailable: editAvailable });
     }
   };
 
@@ -284,7 +288,14 @@ export default function TrustbarScreen() {
           {item.description && (
             <Text style={[styles.productDesc, { color: theme.textMuted }]} numberOfLines={1}>{item.description}</Text>
           )}
-          <Text style={[styles.productPrice, { color: theme.accent }]}>{item.price.toFixed(2)} kr.</Text>
+          <View style={styles.productPriceRow}>
+            <Text style={[styles.productPrice, { color: theme.accent }]}>{item.price.toFixed(2)} kr.</Text>
+            {isAdmin && (
+              <Text style={[styles.stockBadge, { color: item.stock > 0 ? theme.textMuted : "#EF4444" }]}>
+                {item.stock} på lager
+              </Text>
+            )}
+          </View>
         </View>
         <View style={styles.qtyControl}>
           {isAdmin ? (
@@ -672,15 +683,28 @@ export default function TrustbarScreen() {
                 keyboardType="decimal-pad"
               />
             </View>
-            <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Kategori</Text>
-              <TextInput
-                style={[styles.inputField, { backgroundColor: theme.background, color: theme.text, borderColor: theme.border }]}
-                value={editCategory}
-                onChangeText={setEditCategory}
-                placeholder="f.eks. Kaffe, Snacks, Drikkevarer"
-                placeholderTextColor={theme.textMuted}
-              />
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <View style={[styles.inputGroup, { flex: 2 }]}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Kategori</Text>
+                <TextInput
+                  style={[styles.inputField, { backgroundColor: theme.background, color: theme.text, borderColor: theme.border }]}
+                  value={editCategory}
+                  onChangeText={setEditCategory}
+                  placeholder="f.eks. Kaffe, Snacks"
+                  placeholderTextColor={theme.textMuted}
+                />
+              </View>
+              <View style={[styles.inputGroup, { flex: 1 }]}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Lager (stk.)</Text>
+                <TextInput
+                  style={[styles.inputField, { backgroundColor: theme.background, color: theme.text, borderColor: theme.border }]}
+                  value={editStock}
+                  onChangeText={setEditStock}
+                  placeholder="0"
+                  placeholderTextColor={theme.textMuted}
+                  keyboardType="number-pad"
+                />
+              </View>
             </View>
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Beskrivelse</Text>
@@ -779,7 +803,7 @@ const styles = StyleSheet.create({
   unavailableTag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
   unavailableText: { fontSize: 10, color: "#9CA3AF", fontFamily: "Inter_500Medium" },
   productDesc: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  productPrice: { fontSize: 15, fontFamily: "Inter_700Bold", marginTop: 4 },
+  productPrice: { fontSize: 15, fontFamily: "Inter_700Bold" },
   qtyControl: { flexDirection: "row", alignItems: "center", gap: 10 },
   qtyBtn: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   qtyText: { fontSize: 16, fontFamily: "Inter_700Bold", minWidth: 20, textAlign: "center" },
@@ -882,6 +906,8 @@ const styles = StyleSheet.create({
   markPaidTotal: { borderRadius: 12, padding: 14, marginBottom: 20 },
   markPaidTotalLabel: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center" },
   markPaidTotalAmount: { fontSize: 24, fontFamily: "Inter_700Bold", textAlign: "center", marginTop: 4 },
+  productPriceRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 2 },
+  stockBadge: { fontSize: 11, fontFamily: "Inter_400Regular" },
   deleteBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12 },
   deleteBtnText: { fontSize: 14, fontFamily: "Inter_500Medium", color: "#EF4444" },
   deleteConfirmRow: { paddingTop: 4 },
