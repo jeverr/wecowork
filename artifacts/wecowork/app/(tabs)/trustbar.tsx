@@ -256,11 +256,13 @@ export default function TrustbarScreen() {
   };
 
   const addToCart = (product: Product) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setCart(prev => {
+      const existing = prev.get(product.id);
+      const currentQty = existing?.quantity ?? 0;
+      if (currentQty >= product.stock) return prev;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const next = new Map(prev);
-      const existing = next.get(product.id);
-      next.set(product.id, { product, quantity: (existing?.quantity ?? 0) + 1 });
+      next.set(product.id, { product, quantity: currentQty + 1 });
       return next;
     });
   };
@@ -336,8 +338,12 @@ export default function TrustbarScreen() {
                   <Feather name="minus" size={14} color={theme.text} />
                 </Pressable>
                 <Text style={[styles.qtyText, { color: theme.text }]}>{cartItem.quantity}</Text>
-                <Pressable onPress={() => addToCart(item)} style={[styles.qtyBtn, { backgroundColor: theme.primary }]}>
-                  <Feather name="plus" size={14} color="#FFFFFF" />
+                <Pressable
+                  onPress={() => addToCart(item)}
+                  disabled={cartItem.quantity >= item.stock}
+                  style={[styles.qtyBtn, { backgroundColor: cartItem.quantity >= item.stock ? theme.border : theme.primary }]}
+                >
+                  <Feather name="plus" size={14} color={cartItem.quantity >= item.stock ? theme.textMuted : "#FFFFFF"} />
                 </Pressable>
               </>
             ) : (
