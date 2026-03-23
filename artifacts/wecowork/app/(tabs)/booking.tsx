@@ -275,6 +275,9 @@ function BookingItem({ booking, onCancel, canDelete }: { booking: Booking; onCan
       <View style={styles.bookingInfo}>
         <Text style={[styles.bookingTitle, { color: theme.text }]}>{booking.title}</Text>
         <Text style={[styles.bookingRoom, { color: theme.textMuted }]}>{booking.roomName}</Text>
+        <Text style={[styles.bookingRoom, { color: theme.textMuted }]}>
+          {start.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
+        </Text>
         <Text style={[styles.bookingUser, { color: theme.textSecondary }]}>{booking.userName}</Text>
       </View>
       {canDelete && (
