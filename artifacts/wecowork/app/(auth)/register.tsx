@@ -217,7 +217,7 @@ export default function RegisterScreen() {
           <View style={styles.inputGroup}>
             <Text style={[styles.label, { color: theme.textSecondary }]}>Virksomhed</Text>
             <Pressable
-              onPress={() => { setSearch(""); setShowPicker(true); }}
+              onPress={() => { setSearch(""); setShowAddCompany(false); setShowPicker(true); }}
               style={[styles.inputContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
             >
               <Feather name="briefcase" size={18} color={theme.textMuted} style={styles.inputIcon} />
@@ -246,187 +246,189 @@ export default function RegisterScreen() {
         </View>
       </ScrollView>
 
-      {/* Company picker modal */}
-      <Modal visible={showPicker} transparent animationType="slide" onRequestClose={() => setShowPicker(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setShowPicker(false)}>
-          <Pressable style={[styles.pickerSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
+      {/* Single modal — switches between picker and add-company views */}
+      <Modal
+        visible={showPicker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => { setShowAddCompany(false); setShowPicker(false); }}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => { setShowAddCompany(false); setShowPicker(false); }}>
+          <Pressable
+            style={[showAddCompany ? styles.addSheet : styles.pickerSheet, { backgroundColor: theme.backgroundCard }]}
+            onPress={e => e.stopPropagation()}
+          >
             <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { color: theme.text }]}>Vælg virksomhed</Text>
 
-            {/* Search */}
-            <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
-              <Feather name="search" size={16} color={theme.textMuted} />
-              <TextInput
-                style={[styles.searchInput, { color: theme.text }]}
-                placeholder="Søg virksomhed..."
-                placeholderTextColor={theme.textMuted}
-                value={search}
-                onChangeText={setSearch}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              {search.length > 0 && (
-                <Pressable onPress={() => setSearch("")}>
-                  <Feather name="x" size={16} color={theme.textMuted} />
-                </Pressable>
-              )}
-            </View>
-
-            {/* "Ingen virksomhed" option */}
-            <Pressable
-              onPress={() => { setSelectedCompany(null); setShowPicker(false); }}
-              style={[styles.companyRow, { borderBottomColor: theme.borderLight }]}
-            >
-              <View style={[styles.companyRowIcon, { backgroundColor: theme.background }]}>
-                <Feather name="minus-circle" size={18} color={theme.textMuted} />
-              </View>
-              <Text style={[styles.companyRowText, { color: theme.textMuted }]}>Ingen virksomhed</Text>
-              {selectedCompany === null && <Feather name="check" size={16} color={theme.accent} />}
-            </Pressable>
-
-            {/* Company list */}
-            <FlatList
-              data={filteredCompanies}
-              keyExtractor={c => String(c.id)}
-              style={styles.companyList}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              ListEmptyComponent={() => (
-                <Text style={[styles.emptyListText, { color: theme.textMuted }]}>
-                  {search ? `Ingen resultater for "${search}"` : "Ingen virksomheder endnu"}
+            {showAddCompany ? (
+              <>
+                <Text style={[styles.sheetTitle, { color: theme.text }]}>Tilføj virksomhed</Text>
+                <Text style={[styles.sheetSub, { color: theme.textSecondary }]}>
+                  Virksomheden vil blive synlig under Virksomheder i appen.
                 </Text>
-              )}
-              renderItem={({ item }) => {
-                const isSelected = selectedCompany?.id === item.id;
-                return (
-                  <Pressable
-                    onPress={() => { setSelectedCompany(item); setShowPicker(false); }}
-                    style={({ pressed }) => [
-                      styles.companyRow,
-                      { borderBottomColor: theme.borderLight, backgroundColor: pressed ? theme.borderLight : "transparent" },
-                    ]}
-                  >
-                    <View style={[styles.companyRowIcon, { backgroundColor: theme.accentLight }]}>
-                      <Text style={[styles.companyRowInitial, { color: theme.accent }]}>
-                        {item.name[0].toUpperCase()}
-                      </Text>
-                    </View>
-                    <View style={styles.companyRowInfo}>
-                      <Text style={[styles.companyRowText, { color: theme.text }]}>{item.name}</Text>
-                      {item.industry && (
-                        <Text style={[styles.companyRowSub, { color: theme.textMuted }]}>{item.industry}</Text>
-                      )}
-                    </View>
-                    {isSelected && <Feather name="check" size={16} color={theme.accent} />}
-                  </Pressable>
-                );
-              }}
-            />
 
-            {/* Add company button */}
-            <Pressable
-              onPress={() => setShowAddCompany(true)}
-              style={[styles.addCompanyBtn, { backgroundColor: theme.accentLight }]}
-            >
-              <Feather name="plus" size={18} color={theme.accent} />
-              <Text style={[styles.addCompanyText, { color: theme.accent }]}>Tilføj virksomhed</Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
+                <View style={styles.inputGroup}>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>Virksomhedsnavn *</Text>
+                  <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                    <Feather name="briefcase" size={18} color={theme.textMuted} style={styles.inputIcon} />
+                    <TextInput
+                      style={[styles.input, { color: theme.text }]}
+                      placeholder="Fx Acme ApS"
+                      placeholderTextColor={theme.textMuted}
+                      value={newCompanyName}
+                      onChangeText={setNewCompanyName}
+                      autoCapitalize="words"
+                      autoCorrect={false}
+                    />
+                  </View>
+                </View>
 
-      {/* Add new company modal */}
-      <Modal visible={showAddCompany} transparent animationType="slide" onRequestClose={() => setShowAddCompany(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setShowAddCompany(false)}>
-          <Pressable style={[styles.addSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
-            <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { color: theme.text }]}>Tilføj virksomhed</Text>
-            <Text style={[styles.sheetSub, { color: theme.textSecondary }]}>
-              Virksomheden vil blive synlig under Virksomheder i appen.
-            </Text>
+                <View style={styles.inputGroup}>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>Branche (valgfrit)</Text>
+                  <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                    <Feather name="tag" size={18} color={theme.textMuted} style={styles.inputIcon} />
+                    <TextInput
+                      style={[styles.input, { color: theme.text }]}
+                      placeholder="Fx Software, Design, Jura..."
+                      placeholderTextColor={theme.textMuted}
+                      value={newCompanyIndustry}
+                      onChangeText={setNewCompanyIndustry}
+                      autoCapitalize="words"
+                      autoCorrect={false}
+                    />
+                  </View>
+                </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Virksomhedsnavn *</Text>
-              <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <Feather name="briefcase" size={18} color={theme.textMuted} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, { color: theme.text }]}
-                  placeholder="Fx Acme ApS"
-                  placeholderTextColor={theme.textMuted}
-                  value={newCompanyName}
-                  onChangeText={setNewCompanyName}
-                  autoCapitalize="words"
-                  autoCorrect={false}
-                  autoFocus
+                <View style={styles.inputGroup}>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>Beskrivelse (valgfrit)</Text>
+                  <View style={[styles.textAreaContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                    <TextInput
+                      style={[styles.textArea, { color: theme.text }]}
+                      placeholder="Fortæl kort om jeres virksomhed..."
+                      placeholderTextColor={theme.textMuted}
+                      value={newCompanyDesc}
+                      onChangeText={setNewCompanyDesc}
+                      multiline
+                      numberOfLines={3}
+                      textAlignVertical="top"
+                      autoCorrect={false}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>Hjemmeside (valgfrit)</Text>
+                  <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                    <Feather name="globe" size={18} color={theme.textMuted} style={styles.inputIcon} />
+                    <TextInput
+                      style={[styles.input, { color: theme.text }]}
+                      placeholder="https://www.eksempel.dk"
+                      placeholderTextColor={theme.textMuted}
+                      value={newCompanyWebsite}
+                      onChangeText={setNewCompanyWebsite}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="url"
+                    />
+                  </View>
+                </View>
+
+                <WecoButton
+                  title="Opret virksomhed"
+                  onPress={handleAddCompany}
+                  loading={createCompanyMutation.isPending}
+                  fullWidth
+                  size="lg"
+                  style={{ marginTop: 8 }}
                 />
-              </View>
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Branche (valgfrit)</Text>
-              <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <Feather name="tag" size={18} color={theme.textMuted} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, { color: theme.text }]}
-                  placeholder="Fx Software, Design, Jura..."
-                  placeholderTextColor={theme.textMuted}
-                  value={newCompanyIndustry}
-                  onChangeText={setNewCompanyIndustry}
-                  autoCapitalize="words"
-                  autoCorrect={false}
+                <WecoButton
+                  title="Tilbage"
+                  onPress={() => setShowAddCompany(false)}
+                  variant="ghost"
+                  fullWidth
+                  style={{ marginTop: 4 }}
                 />
-              </View>
-            </View>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.sheetTitle, { color: theme.text }]}>Vælg virksomhed</Text>
 
-            <View style={styles.inputGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Beskrivelse (valgfrit)</Text>
-              <View style={[styles.textAreaContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <TextInput
-                  style={[styles.textArea, { color: theme.text }]}
-                  placeholder="Fortæl kort om jeres virksomhed..."
-                  placeholderTextColor={theme.textMuted}
-                  value={newCompanyDesc}
-                  onChangeText={setNewCompanyDesc}
-                  multiline
-                  numberOfLines={3}
-                  textAlignVertical="top"
-                  autoCorrect={false}
+                <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                  <Feather name="search" size={16} color={theme.textMuted} />
+                  <TextInput
+                    style={[styles.searchInput, { color: theme.text }]}
+                    placeholder="Søg virksomhed..."
+                    placeholderTextColor={theme.textMuted}
+                    value={search}
+                    onChangeText={setSearch}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  {search.length > 0 && (
+                    <Pressable onPress={() => setSearch("")}>
+                      <Feather name="x" size={16} color={theme.textMuted} />
+                    </Pressable>
+                  )}
+                </View>
+
+                <Pressable
+                  onPress={() => { setSelectedCompany(null); setShowPicker(false); }}
+                  style={[styles.companyRow, { borderBottomColor: theme.borderLight }]}
+                >
+                  <View style={[styles.companyRowIcon, { backgroundColor: theme.background }]}>
+                    <Feather name="minus-circle" size={18} color={theme.textMuted} />
+                  </View>
+                  <Text style={[styles.companyRowText, { color: theme.textMuted }]}>Ingen virksomhed</Text>
+                  {selectedCompany === null && <Feather name="check" size={16} color={theme.accent} />}
+                </Pressable>
+
+                <FlatList
+                  data={filteredCompanies}
+                  keyExtractor={c => String(c.id)}
+                  style={styles.companyList}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  ListEmptyComponent={() => (
+                    <Text style={[styles.emptyListText, { color: theme.textMuted }]}>
+                      {search ? `Ingen resultater for "${search}"` : "Ingen virksomheder endnu"}
+                    </Text>
+                  )}
+                  renderItem={({ item }) => {
+                    const isSelected = selectedCompany?.id === item.id;
+                    return (
+                      <Pressable
+                        onPress={() => { setSelectedCompany(item); setShowPicker(false); }}
+                        style={({ pressed }) => [
+                          styles.companyRow,
+                          { borderBottomColor: theme.borderLight, backgroundColor: pressed ? theme.borderLight : "transparent" },
+                        ]}
+                      >
+                        <View style={[styles.companyRowIcon, { backgroundColor: theme.accentLight }]}>
+                          <Text style={[styles.companyRowInitial, { color: theme.accent }]}>
+                            {item.name[0].toUpperCase()}
+                          </Text>
+                        </View>
+                        <View style={styles.companyRowInfo}>
+                          <Text style={[styles.companyRowText, { color: theme.text }]}>{item.name}</Text>
+                          {item.industry && (
+                            <Text style={[styles.companyRowSub, { color: theme.textMuted }]}>{item.industry}</Text>
+                          )}
+                        </View>
+                        {isSelected && <Feather name="check" size={16} color={theme.accent} />}
+                      </Pressable>
+                    );
+                  }}
                 />
-              </View>
-            </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Hjemmeside (valgfrit)</Text>
-              <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <Feather name="globe" size={18} color={theme.textMuted} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, { color: theme.text }]}
-                  placeholder="https://www.eksempel.dk"
-                  placeholderTextColor={theme.textMuted}
-                  value={newCompanyWebsite}
-                  onChangeText={setNewCompanyWebsite}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                />
-              </View>
-            </View>
-
-            <WecoButton
-              title="Opret virksomhed"
-              onPress={handleAddCompany}
-              loading={createCompanyMutation.isPending}
-              fullWidth
-              size="lg"
-              style={{ marginTop: 8 }}
-            />
-            <WecoButton
-              title="Annuller"
-              onPress={() => setShowAddCompany(false)}
-              variant="ghost"
-              fullWidth
-              style={{ marginTop: 4 }}
-            />
+                <Pressable
+                  onPress={() => setShowAddCompany(true)}
+                  style={[styles.addCompanyBtn, { backgroundColor: theme.accentLight }]}
+                >
+                  <Feather name="plus" size={18} color={theme.accent} />
+                  <Text style={[styles.addCompanyText, { color: theme.accent }]}>Tilføj virksomhed</Text>
+                </Pressable>
+              </>
+            )}
           </Pressable>
         </Pressable>
       </Modal>
