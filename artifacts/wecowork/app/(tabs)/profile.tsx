@@ -169,7 +169,7 @@ export default function ProfileScreen() {
       onPress={onPress}
       style={({ pressed }) => [
         styles.menuRow,
-        { backgroundColor: theme.backgroundCard, borderColor: theme.border, opacity: pressed ? 0.8 : 1 },
+        { backgroundColor: theme.backgroundCard, borderColor: colorScheme === "dark" ? "#424A57" : "#D1D5DB", opacity: pressed ? 0.8 : 1 },
       ]}
     >
       <Feather name={icon} size={18} color={danger ? "#EF4444" : theme.textSecondary} />
