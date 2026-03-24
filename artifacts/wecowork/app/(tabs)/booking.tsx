@@ -267,14 +267,13 @@ function BookingItem({ booking, onCancel, canDelete }: { booking: Booking; onCan
 
   const handleMobilePay = () => {
     const amount = booking.totalCost ? Math.round(booking.totalCost) : 0;
-    const url = `mobilepay://send?phone=28181983&amount=${amount}&comment=Podcastrum`;
-    Linking.canOpenURL(url).then(supported => {
-      if (supported) {
-        Linking.openURL(url);
-      } else {
-        Linking.openURL(`https://mobilepay.dk`);
-      }
-    });
+    if (Platform.OS === "web") {
+      Linking.openURL("https://mobilepay.dk");
+    } else {
+      Linking.openURL(`mobilepay://send?phone=28181983&amount=${amount}&comment=Podcastrum`).catch(() => {
+        Linking.openURL("https://mobilepay.dk");
+      });
+    }
   };
 
   return (
