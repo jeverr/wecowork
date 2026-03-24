@@ -20,7 +20,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import WecoButton from "@/components/ui/WecoButton";
+import { WecoButton } from "@/components/ui/WecoButton";
 
 export default function CompaniesScreen() {
   const colorScheme = useColorScheme();
