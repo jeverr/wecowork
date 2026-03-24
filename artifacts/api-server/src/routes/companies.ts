@@ -142,6 +142,35 @@ companiesRouter.delete("/:id", authenticate, async (req: AuthRequest, res) => {
     return;
   }
 
+  const companyName = company.name;
+
+  // Remove company from all users who have it
+  const affectedUsers = await db
+    .select({ id: usersTable.id, company: usersTable.company })
+    .from(usersTable)
+    .where(
+      or(
+        eq(usersTable.company, companyName),
+        like(usersTable.company, `%"${companyName}"%`),
+      )
+    );
+
+  for (const u of affectedUsers) {
+    let newCompany: string | null = null;
+    if (u.company) {
+      try {
+        const parsed = JSON.parse(u.company);
+        if (Array.isArray(parsed)) {
+          const filtered = parsed.filter((c: string) => c !== companyName);
+          newCompany = filtered.length === 0 ? null : JSON.stringify(filtered);
+        }
+      } catch {
+        newCompany = u.company === companyName ? null : u.company;
+      }
+    }
+    await db.update(usersTable).set({ company: newCompany }).where(eq(usersTable.id, u.id));
+  }
+
   await db.delete(companiesTable).where(eq(companiesTable.id, id));
   res.status(204).end();
 });
