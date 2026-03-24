@@ -151,7 +151,7 @@ export default function TrustbarScreen() {
     },
   });
 
-  const MOBILEPAY_RECIPIENT = "6416CN";
+  const MOBILEPAY_BOX_URL = "https://qr.mobilepay.dk/box/f49bf174-4dff-46ab-a99b-e63e724798b8/pay-in";
 
   const markPaidMutation = useMutation({
     mutationFn: () => apiFetch("/weekly-payments/request", { method: "POST" }),
@@ -160,7 +160,7 @@ export default function TrustbarScreen() {
       setShowMarkPaidConfirm(false);
       if (Platform.OS !== "web" && currentWeek) {
         const amount = Math.round(currentWeek.totalAmount);
-        Linking.openURL(`https://pay.mobilepay.dk/box/${MOBILEPAY_RECIPIENT}?amount=${amount}`).catch(() => {});
+        Linking.openURL(`${MOBILEPAY_BOX_URL}?amount=${amount}`).catch(() => {});
       }
     },
   });
