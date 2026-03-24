@@ -7,7 +7,6 @@ import {
   Animated,
   Dimensions,
   FlatList,
-  Linking,
   Modal,
   PanResponder,
   Platform,
@@ -50,6 +49,7 @@ interface Booking {
   totalCost?: number | null;
   status: "confirmed" | "cancelled";
   paymentStatus: "unpaid" | "paid" | "free";
+  invoiceNumber?: string | null;
   createdAt: string;
 }
 
@@ -265,10 +265,6 @@ function BookingItem({ booking, onCancel, canDelete }: { booking: Booking; onCan
   const end = new Date(booking.endTime);
   const isPodcast = booking.paymentStatus !== "free";
 
-  const handleMobilePay = () => {
-    Linking.openURL("https://qr.mobilepay.dk/box/1309e569-7ee3-4f65-8759-a430f4a841f7/pay-in");
-  };
-
   return (
     <View style={[styles.bookingItem, { backgroundColor: theme.backgroundCard, borderColor: theme.border, flexDirection: "column", alignItems: "stretch" }]}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -308,24 +304,12 @@ function BookingItem({ booking, onCancel, canDelete }: { booking: Booking; onCan
         )}
       </View>
       {isPodcast && booking.paymentStatus === "unpaid" && (
-        <Pressable
-          onPress={handleMobilePay}
-          style={{
-            marginTop: 10,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-            backgroundColor: "#5C2D91",
-            borderRadius: 10,
-            paddingVertical: 9,
-          }}
-        >
-          <Feather name="smartphone" size={15} color="#FFFFFF" />
-          <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" }}>
-            Betal via MobilePay {booking.totalCost ? `(${Math.round(booking.totalCost)} kr.)` : ""}
+        <View style={{ marginTop: 8, flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Feather name="mail" size={13} color="#D97706" />
+          <Text style={{ fontSize: 12, fontFamily: "Inter_400Regular", color: "#D97706" }}>
+            Faktura sendt til din e-mail
           </Text>
-        </Pressable>
+        </View>
       )}
     </View>
   );

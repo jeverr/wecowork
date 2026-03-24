@@ -3,6 +3,8 @@ import { db } from "@workspace/db";
 import { bookingsTable, roomsTable, usersTable, notificationsTable } from "@workspace/db/schema";
 import { eq, and, lt, gt, lte, gte } from "drizzle-orm";
 import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
+import { sendInvoiceEmail } from "../lib/emailService.js";
+import { generateInvoiceNumber } from "../lib/invoiceService.js";
 
 const router: IRouter = Router();
 
@@ -45,6 +47,7 @@ router.get("/", authenticate, async (req: AuthRequest, res) => {
     totalCost: booking.totalCost ? parseFloat(booking.totalCost) : null,
     status: booking.status,
     paymentStatus: booking.paymentStatus,
+    invoiceNumber: booking.invoiceNumber ?? null,
     createdAt: booking.createdAt.toISOString(),
   })));
 });
@@ -93,6 +96,9 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     paymentStatus,
   }).returning();
 
+  const invoiceNumber = generateInvoiceNumber(booking.id);
+  await db.update(bookingsTable).set({ invoiceNumber }).where(eq(bookingsTable.id, booking.id));
+
   res.status(201).json({
     id: booking.id,
     roomId: booking.roomId,
@@ -105,8 +111,30 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     totalCost: booking.totalCost ? parseFloat(booking.totalCost) : null,
     status: booking.status,
     paymentStatus: booking.paymentStatus,
+    invoiceNumber,
     createdAt: booking.createdAt.toISOString(),
   });
+
+  if (isPodcast && users[0] && totalCost) {
+    const invoiceDate = new Date();
+    const dueDate = new Date(invoiceDate);
+    dueDate.setDate(dueDate.getDate() + 8);
+
+    sendInvoiceEmail({
+      invoiceNumber,
+      invoiceDate,
+      dueDate,
+      customerName: users[0].name,
+      customerEmail: users[0].email,
+      roomName: roomRow?.name ?? "Podcastrum",
+      bookingTitle: title,
+      startTime: start,
+      endTime: end,
+      totalCost: parseFloat(totalCost),
+    }).catch(err => {
+      console.error("[bookings] sendInvoiceEmail error:", err);
+    });
+  }
 });
 
 router.patch("/:id/mark-paid", authenticate, async (req: AuthRequest, res) => {
@@ -179,6 +207,7 @@ router.get("/podcast-payments", authenticate, async (req: AuthRequest, res) => {
     totalCost: booking.totalCost ? parseFloat(booking.totalCost) : null,
     status: booking.status,
     paymentStatus: booking.paymentStatus,
+    invoiceNumber: booking.invoiceNumber ?? null,
     createdAt: booking.createdAt.toISOString(),
   })));
 });

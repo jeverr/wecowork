@@ -17,6 +17,7 @@ export const bookingsTable = pgTable("bookings", {
   totalCost: numeric("total_cost", { precision: 10, scale: 2 }),
   status: bookingStatusEnum("status").notNull().default("confirmed"),
   paymentStatus: paymentStatusEnum("payment_status").notNull().default("free"),
+  invoiceNumber: text("invoice_number"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
