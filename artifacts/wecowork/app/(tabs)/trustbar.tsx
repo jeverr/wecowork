@@ -98,6 +98,8 @@ export default function TrustbarScreen() {
   const [showAdminHistory, setShowAdminHistory] = useState(false);
   const [showMarkPaidConfirm, setShowMarkPaidConfirm] = useState(false);
   const [expandedWeek, setExpandedWeek] = useState<number | null>(null);
+  const [showBillSheet, setShowBillSheet] = useState(false);
+  const [billSheetTab, setBillSheetTab] = useState<"current" | "previous">("current");
 
   // Admin: edit/create product state
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -362,111 +364,6 @@ export default function TrustbarScreen() {
     ...items.map(p => ({ type: "product" as const, id: `p-${p.id}`, product: p })),
   ]);
 
-  const WeeklyBillSection = () => {
-    if (!currentWeek) return null;
-    const { weekLabel, purchases, totalAmount, status, previousPayments } = currentWeek;
-    const hasNoPurchases = purchases.length === 0;
-    const hasPrevious = previousPayments && previousPayments.length > 0;
-
-    return (
-      <View>
-        {/* Open (current) purchases card */}
-        <View style={[styles.billSection, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
-          <View style={styles.billHeader}>
-            <View>
-              <Text style={[styles.billTitle, { color: theme.text }]}>Denne uges regning</Text>
-              <Text style={[styles.billWeek, { color: theme.textMuted }]}>{weekLabel}</Text>
-            </View>
-            <View style={[styles.statusPill, { backgroundColor: theme.accentLight }]}>
-              <Feather name="circle" size={12} color={theme.accent} />
-              <Text style={[styles.statusText, { color: theme.accent }]}>Åben</Text>
-            </View>
-          </View>
-
-          {hasNoPurchases ? (
-            <Text style={[styles.billEmpty, { color: theme.textMuted }]}>Ingen nye køb endnu.</Text>
-          ) : (
-            <>
-              {purchases.map(p => (
-                <View key={p.id} style={[styles.billRow, { borderBottomColor: theme.borderLight }]}>
-                  <View style={styles.billRowLeft}>
-                    <Text style={[styles.billRowDate, { color: theme.textMuted }]}>
-                      {new Date(p.createdAt).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
-                    </Text>
-                    <Text style={[styles.billRowItems, { color: theme.text }]}>
-                      {(p.items as Array<{ productName: string; quantity: number }>).map(i => `${i.productName} x${i.quantity}`).join(", ")}
-                    </Text>
-                  </View>
-                  <Text style={[styles.billRowAmount, { color: theme.accent }]}>{p.totalAmount.toFixed(2)} kr.</Text>
-                </View>
-              ))}
-              <View style={styles.billTotal}>
-                <Text style={[styles.billTotalLabel, { color: theme.textSecondary }]}>Total</Text>
-                <Text style={[styles.billTotalAmount, { color: theme.text }]}>{totalAmount.toFixed(2)} kr.</Text>
-              </View>
-            </>
-          )}
-
-          {!hasNoPurchases && (
-            <WecoButton
-              title="Marker som betalt"
-              onPress={() => setShowMarkPaidConfirm(true)}
-              fullWidth
-              style={{ marginTop: 12 }}
-            />
-          )}
-        </View>
-
-        {/* Previously submitted bills this week */}
-        {hasPrevious && previousPayments.map(prev => {
-          const prevColor = prev.status === "approved" ? theme.success : "#F59E0B";
-          const prevBg = prev.status === "approved" ? "#10B98120" : "#F59E0B20";
-          const prevIcon: React.ComponentProps<typeof Feather>["name"] = prev.status === "approved" ? "check-circle" : "clock";
-          const prevLabel = prev.status === "approved" ? "Betalt ✓" : "Afventer godkendelse";
-          return (
-            <View key={prev.id} style={[styles.billSection, { backgroundColor: theme.backgroundCard, borderColor: theme.border, marginTop: 12 }]}>
-              <View style={styles.billHeader}>
-                <View>
-                  <Text style={[styles.billTitle, { color: theme.text }]}>Indsendt regning</Text>
-                  <Text style={[styles.billWeek, { color: theme.textMuted }]}>
-                    {new Date(prev.requestedAt).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                  </Text>
-                </View>
-                <View style={[styles.statusPill, { backgroundColor: prevBg }]}>
-                  <Feather name={prevIcon} size={12} color={prevColor} />
-                  <Text style={[styles.statusText, { color: prevColor }]}>{prevLabel}</Text>
-                </View>
-              </View>
-              {prev.itemsSnapshot.map((snap, idx) => (
-                <View key={idx} style={[styles.billRow, { borderBottomColor: theme.borderLight }]}>
-                  <View style={styles.billRowLeft}>
-                    <Text style={[styles.billRowDate, { color: theme.textMuted }]}>
-                      {new Date(snap.date).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
-                    </Text>
-                    <Text style={[styles.billRowItems, { color: theme.text }]}>
-                      {snap.items.map(i => `${i.productName} x${i.quantity}`).join(", ")}
-                    </Text>
-                  </View>
-                  <Text style={[styles.billRowAmount, { color: theme.accent }]}>{snap.amount.toFixed(2)} kr.</Text>
-                </View>
-              ))}
-              <View style={styles.billTotal}>
-                <Text style={[styles.billTotalLabel, { color: theme.textSecondary }]}>Total</Text>
-                <Text style={[styles.billTotalAmount, { color: theme.text }]}>{prev.totalAmount.toFixed(2)} kr.</Text>
-              </View>
-              {prev.status === "approved" && (
-                <View style={[styles.approvedBanner, { backgroundColor: "#ECFDF5" }]}>
-                  <Feather name="check-circle" size={14} color="#10B981" />
-                  <Text style={styles.approvedBannerText}>Godkendt af admin</Text>
-                </View>
-              )}
-            </View>
-          );
-        })}
-      </View>
-    );
-  };
-
   const AdminPaymentsSection = () => {
     const all = showAdminHistory ? historyPayments : pendingPayments;
     return (
@@ -584,6 +481,17 @@ export default function TrustbarScreen() {
           </Text>
         </View>
         <View style={styles.headerRight}>
+          {!isAdmin && (
+            <Pressable
+              onPress={() => { setShowBillSheet(true); }}
+              style={[styles.billSheetBtn, { backgroundColor: theme.accentLight }]}
+            >
+              <Feather name="file-text" size={17} color={theme.accent} />
+              {currentWeek && currentWeek.previousPayments.some(p => p.status === "pending") && (
+                <View style={styles.billSheetDot} />
+              )}
+            </Pressable>
+          )}
           {isAdmin && (
             <View style={styles.adminHeaderRight}>
               {pendingPayments.length > 0 && adminTab === "products" && (
@@ -639,7 +547,7 @@ export default function TrustbarScreen() {
             }
             return renderProduct({ item: item.product });
           }}
-          ListFooterComponent={!isAdmin ? <WeeklyBillSection /> : null}
+          ListFooterComponent={null}
         />
       )}
 
@@ -718,6 +626,158 @@ export default function TrustbarScreen() {
         </Pressable>
       </Modal>
 
+
+      {/* Bill sheet modal */}
+      <Modal visible={showBillSheet} transparent animationType="slide" onRequestClose={() => setShowBillSheet(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setShowBillSheet(false)}>
+          <Pressable style={[styles.billSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
+            <View style={styles.cartHandle} />
+            <View style={styles.billSheetHeader}>
+              <Text style={[styles.editTitle, { color: theme.text }]}>Regninger</Text>
+              <Pressable onPress={() => setShowBillSheet(false)} style={[styles.billSheetClose, { backgroundColor: theme.borderLight }]}>
+                <Feather name="x" size={16} color={theme.textMuted} />
+              </Pressable>
+            </View>
+
+            {/* Tabs */}
+            <View style={[styles.billSheetTabs, { borderBottomColor: theme.borderLight }]}>
+              <Pressable
+                onPress={() => setBillSheetTab("current")}
+                style={[styles.billSheetTab, billSheetTab === "current" && { borderBottomColor: theme.accent }]}
+              >
+                <Text style={[styles.billSheetTabText, { color: billSheetTab === "current" ? theme.accent : theme.textMuted }]}>
+                  Denne uge
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setBillSheetTab("previous")}
+                style={[styles.billSheetTab, billSheetTab === "previous" && { borderBottomColor: theme.accent }]}
+              >
+                <Text style={[styles.billSheetTabText, { color: billSheetTab === "previous" ? theme.accent : theme.textMuted }]}>
+                  Betalte{currentWeek && currentWeek.previousPayments.length > 0 ? ` (${currentWeek.previousPayments.length})` : ""}
+                </Text>
+                {currentWeek && currentWeek.previousPayments.some(p => p.status === "pending") && (
+                  <View style={[styles.billSheetDot, { position: "relative", marginLeft: 4, top: 0, right: 0 }]} />
+                )}
+              </Pressable>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 24 }}
+            >
+              {billSheetTab === "current" ? (
+                /* --- Denne uge fane --- */
+                currentWeek ? (
+                  <>
+                    {currentWeek.purchases.length === 0 ? (
+                      <View style={styles.emptyState}>
+                        <Feather name="shopping-bag" size={36} color={theme.textMuted} />
+                        <Text style={[styles.emptyStateText, { color: theme.textMuted }]}>Ingen nye køb endnu denne uge</Text>
+                      </View>
+                    ) : (
+                      <View style={[styles.billSection, { backgroundColor: theme.background, borderColor: theme.borderLight }]}>
+                        <View style={styles.billHeader}>
+                          <View>
+                            <Text style={[styles.billTitle, { color: theme.text }]}>{currentWeek.weekLabel}</Text>
+                            <Text style={[styles.billWeek, { color: theme.textMuted }]}>Åbne køb</Text>
+                          </View>
+                          <View style={[styles.statusPill, { backgroundColor: theme.accentLight }]}>
+                            <Feather name="circle" size={12} color={theme.accent} />
+                            <Text style={[styles.statusText, { color: theme.accent }]}>Åben</Text>
+                          </View>
+                        </View>
+                        {currentWeek.purchases.map(p => (
+                          <View key={p.id} style={[styles.billRow, { borderBottomColor: theme.borderLight }]}>
+                            <View style={styles.billRowLeft}>
+                              <Text style={[styles.billRowDate, { color: theme.textMuted }]}>
+                                {new Date(p.createdAt).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
+                              </Text>
+                              <Text style={[styles.billRowItems, { color: theme.text }]}>
+                                {(p.items as Array<{ productName: string; quantity: number }>).map(i => `${i.productName} x${i.quantity}`).join(", ")}
+                              </Text>
+                            </View>
+                            <Text style={[styles.billRowAmount, { color: theme.accent }]}>{p.totalAmount.toFixed(2)} kr.</Text>
+                          </View>
+                        ))}
+                        <View style={styles.billTotal}>
+                          <Text style={[styles.billTotalLabel, { color: theme.textSecondary }]}>Total</Text>
+                          <Text style={[styles.billTotalAmount, { color: theme.text }]}>{currentWeek.totalAmount.toFixed(2)} kr.</Text>
+                        </View>
+                        <WecoButton
+                          title="Marker som betalt"
+                          onPress={() => { setShowBillSheet(false); setShowMarkPaidConfirm(true); }}
+                          fullWidth
+                          style={{ marginTop: 12 }}
+                        />
+                      </View>
+                    )}
+                  </>
+                ) : (
+                  <View style={styles.emptyState}>
+                    <Feather name="loader" size={32} color={theme.textMuted} />
+                    <Text style={[styles.emptyStateText, { color: theme.textMuted }]}>Henter...</Text>
+                  </View>
+                )
+              ) : (
+                /* --- Betalte fane --- */
+                !currentWeek || currentWeek.previousPayments.length === 0 ? (
+                  <View style={styles.emptyState}>
+                    <Feather name="inbox" size={36} color={theme.textMuted} />
+                    <Text style={[styles.emptyStateText, { color: theme.textMuted }]}>Ingen indsendte regninger endnu</Text>
+                  </View>
+                ) : (
+                  currentWeek.previousPayments.map(prev => {
+                    const prevColor = prev.status === "approved" ? theme.success : "#F59E0B";
+                    const prevBg = prev.status === "approved" ? "#10B98120" : "#F59E0B20";
+                    const prevIcon: React.ComponentProps<typeof Feather>["name"] = prev.status === "approved" ? "check-circle" : "clock";
+                    const prevLabel = prev.status === "approved" ? "Betalt ✓" : "Afventer godkendelse";
+                    return (
+                      <View key={prev.id} style={[styles.billSection, { backgroundColor: theme.background, borderColor: theme.borderLight, marginBottom: 12 }]}>
+                        <View style={styles.billHeader}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.billTitle, { color: theme.text }]}>Indsendt regning</Text>
+                            <Text style={[styles.billWeek, { color: theme.textMuted }]}>
+                              {new Date(prev.requestedAt).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                            </Text>
+                          </View>
+                          <View style={[styles.statusPill, { backgroundColor: prevBg }]}>
+                            <Feather name={prevIcon} size={12} color={prevColor} />
+                            <Text style={[styles.statusText, { color: prevColor }]}>{prevLabel}</Text>
+                          </View>
+                        </View>
+                        {prev.itemsSnapshot.map((snap, idx) => (
+                          <View key={idx} style={[styles.billRow, { borderBottomColor: theme.borderLight }]}>
+                            <View style={styles.billRowLeft}>
+                              <Text style={[styles.billRowDate, { color: theme.textMuted }]}>
+                                {new Date(snap.date).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
+                              </Text>
+                              <Text style={[styles.billRowItems, { color: theme.text }]}>
+                                {snap.items.map(i => `${i.productName} x${i.quantity}`).join(", ")}
+                              </Text>
+                            </View>
+                            <Text style={[styles.billRowAmount, { color: theme.accent }]}>{snap.amount.toFixed(2)} kr.</Text>
+                          </View>
+                        ))}
+                        <View style={styles.billTotal}>
+                          <Text style={[styles.billTotalLabel, { color: theme.textSecondary }]}>Total</Text>
+                          <Text style={[styles.billTotalAmount, { color: theme.text }]}>{prev.totalAmount.toFixed(2)} kr.</Text>
+                        </View>
+                        {prev.status === "approved" && (
+                          <View style={[styles.approvedBanner, { backgroundColor: "#ECFDF5" }]}>
+                            <Feather name="check-circle" size={14} color="#10B981" />
+                            <Text style={styles.approvedBannerText}>Godkendt af admin</Text>
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })
+                )
+              )}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Admin: Edit / Create product modal */}
       <Modal visible={editingProduct !== null || isCreatingProduct} transparent animationType="slide" onRequestClose={closeProductModal}>
@@ -895,6 +955,15 @@ const styles = StyleSheet.create({
   qtyText: { fontSize: 16, fontFamily: "Inter_700Bold", minWidth: 20, textAlign: "center" },
   addBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   editBtn: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  // Bill sheet button
+  billSheetBtn: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  billSheetDot: { position: "absolute", top: 2, right: 2, width: 8, height: 8, borderRadius: 4, backgroundColor: "#F59E0B" },
+  billSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 12, maxHeight: "85%" },
+  billSheetHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 24, paddingBottom: 12 },
+  billSheetClose: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  billSheetTabs: { flexDirection: "row", borderBottomWidth: 1, marginHorizontal: 24 },
+  billSheetTab: { flex: 1, paddingBottom: 12, alignItems: "center", borderBottomWidth: 2, borderBottomColor: "transparent", flexDirection: "row", justifyContent: "center" },
+  billSheetTabText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   // Weekly bill
   billSection: {
     borderRadius: 16, borderWidth: 1, padding: 16, marginTop: 24, marginBottom: 8,
