@@ -50,6 +50,13 @@ export default function PodcastScreen() {
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
             <Feather name="arrow-left" size={22} color={theme.text} />
           </Pressable>
+          <Pressable
+            onPress={() => router.push({ pathname: "/(tabs)/booking", params: { roomId: "4" } })}
+            style={[styles.headerBookBtn, { backgroundColor: theme.primary }]}
+          >
+            <Feather name="calendar" size={14} color="#fff" style={{ marginRight: 6 }} />
+            <Text style={styles.headerBookBtnText}>Book nu</Text>
+          </Pressable>
         </View>
 
         {/* Hero */}
@@ -163,8 +170,16 @@ export default function PodcastScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 20 },
-  header: { marginBottom: 8 },
-  backBtn: { alignSelf: "flex-start", padding: 4 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
+  backBtn: { padding: 4 },
+  headerBookBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  headerBookBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#fff" },
 
   hero: {
     borderRadius: 20,
