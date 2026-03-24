@@ -41,6 +41,7 @@ function RootLayoutNav() {
       <Stack.Screen name="events" options={{ headerShown: false }} />
       <Stack.Screen name="companies" options={{ headerShown: false }} />
       <Stack.Screen name="documents" options={{ headerShown: false }} />
+      <Stack.Screen name="persons" options={{ headerShown: false }} />
     </Stack>
   );
 }

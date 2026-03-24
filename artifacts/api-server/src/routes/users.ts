@@ -6,6 +6,17 @@ import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
 
 const router: IRouter = Router();
 
+router.get("/", authenticate, async (_req, res) => {
+  const users = await db.select().from(usersTable).orderBy(usersTable.name);
+  res.json(users.map(u => ({
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    phone: u.phone,
+    company: u.company,
+  })));
+});
+
 router.get("/:id", authenticate, async (req: AuthRequest, res) => {
   const id = parseInt(req.params.id);
   const users = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);

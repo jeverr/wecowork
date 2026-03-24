@@ -354,6 +354,7 @@ export default function ProfileScreen() {
         {/* Menu */}
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Mere</Text>
         <View style={styles.menuList}>
+          <MenuRow icon="users" label="Personer" onPress={() => router.push("/persons")} />
           <MenuRow icon="building" label="Virksomheder" onPress={() => router.push("/companies")} />
           <MenuRow icon="calendar" label="Mine bookinger" onPress={() => router.push("/(tabs)/booking")} />
           <MenuRow icon="file-text" label="Dokumenter" onPress={() => router.push("/documents")} />
