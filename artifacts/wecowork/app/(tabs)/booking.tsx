@@ -772,21 +772,23 @@ export default function BookingScreen() {
                 </Text>
               </Pressable>
             )}
-            <Pressable
-              onPress={() => { Haptics.selectionAsync(); setActiveTab(activeTab === "mybookings" ? "rooms" : "mybookings"); }}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 5,
-                borderRadius: 20,
-                borderWidth: 1,
-                borderColor: activeTab === "mybookings" ? theme.primary : theme.border,
-                backgroundColor: activeTab === "mybookings" ? theme.primary : "transparent",
-              }}
-            >
-              <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: activeTab === "mybookings" ? "#FFFFFF" : theme.textMuted }}>
-                Mine bookinger
-              </Text>
-            </Pressable>
+            {!isAdmin && (
+              <Pressable
+                onPress={() => { Haptics.selectionAsync(); setActiveTab(activeTab === "mybookings" ? "rooms" : "mybookings"); }}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 5,
+                  borderRadius: 20,
+                  borderWidth: 1,
+                  borderColor: activeTab === "mybookings" ? theme.primary : theme.border,
+                  backgroundColor: activeTab === "mybookings" ? theme.primary : "transparent",
+                }}
+              >
+                <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: activeTab === "mybookings" ? "#FFFFFF" : theme.textMuted }}>
+                  Mine bookinger
+                </Text>
+              </Pressable>
+            )}
           </View>
         </View>
 
