@@ -770,10 +770,12 @@ export default function TrustbarScreen() {
                   </View>
                 ) : (
                   currentWeek.previousPayments.map(prev => {
-                    const prevColor = prev.status === "approved" ? theme.success : "#F59E0B";
-                    const prevBg = prev.status === "approved" ? "#10B98120" : "#F59E0B20";
-                    const prevIcon: React.ComponentProps<typeof Feather>["name"] = prev.status === "approved" ? "check-circle" : "clock";
-                    const prevLabel = prev.status === "approved" ? "Betalt ✓" : "Afventer godkendelse";
+                    const isApproved = prev.status === "approved";
+                    const isRejected = prev.status === "rejected";
+                    const prevColor = isApproved ? "#10B981" : isRejected ? "#EF4444" : "#F59E0B";
+                    const prevBg = isApproved ? "#10B98120" : isRejected ? "#EF444420" : "#F59E0B20";
+                    const prevIcon: React.ComponentProps<typeof Feather>["name"] = isApproved ? "check-circle" : isRejected ? "x-circle" : "clock";
+                    const prevLabel = isApproved ? "Betalt ✓" : isRejected ? "Afvist" : "Afventer godkendelse";
                     return (
                       <View key={prev.id} style={[styles.billSection, { backgroundColor: theme.background, borderColor: theme.borderLight, marginBottom: 12 }]}>
                         <View style={styles.billHeader}>
@@ -805,10 +807,16 @@ export default function TrustbarScreen() {
                           <Text style={[styles.billTotalLabel, { color: theme.textSecondary }]}>Total</Text>
                           <Text style={[styles.billTotalAmount, { color: theme.text }]}>{prev.totalAmount.toFixed(2)} kr.</Text>
                         </View>
-                        {prev.status === "approved" && (
+                        {isApproved && (
                           <View style={[styles.approvedBanner, { backgroundColor: "#ECFDF5" }]}>
                             <Feather name="check-circle" size={14} color="#10B981" />
                             <Text style={styles.approvedBannerText}>Godkendt af admin</Text>
+                          </View>
+                        )}
+                        {isRejected && (
+                          <View style={[styles.approvedBanner, { backgroundColor: "#FEF2F2" }]}>
+                            <Feather name="x-circle" size={14} color="#EF4444" />
+                            <Text style={[styles.approvedBannerText, { color: "#EF4444" }]}>Afvist af admin</Text>
                           </View>
                         )}
                       </View>
