@@ -322,17 +322,20 @@ export default function ProfileScreen() {
             </View>
             <View style={[styles.card, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
               {paymentHistory.slice(0, 5).map((p: any) => {
-                const isPaid = p.status === "approved";
+                const isApproved = p.status === "approved";
+                const isRejected = p.status === "rejected";
+                const iconColor = isApproved ? "#10B981" : isRejected ? "#EF4444" : "#F59E0B";
+                const iconBg = isApproved ? "#ECFDF5" : isRejected ? "#FEF2F2" : "#FFF7ED";
+                const iconName: any = isApproved ? "check-circle" : isRejected ? "x-circle" : "clock";
+                const label = isApproved ? "Betalt" : isRejected ? "Afvist" : "Afventer";
                 return (
                   <View key={p.id} style={[styles.payHistRow, { borderBottomColor: theme.borderLight }]}>
-                    <View style={[styles.payHistIcon, { backgroundColor: isPaid ? "#ECFDF5" : "#FFF7ED" }]}>
-                      <Feather name={isPaid ? "check-circle" : "clock"} size={15} color={isPaid ? "#10B981" : "#F59E0B"} />
+                    <View style={[styles.payHistIcon, { backgroundColor: iconBg }]}>
+                      <Feather name={iconName} size={15} color={iconColor} />
                     </View>
                     <View style={styles.payHistInfo}>
                       <Text style={[styles.payHistWeek, { color: theme.text }]}>{p.weekLabel}</Text>
-                      <Text style={[styles.payHistStatus, { color: isPaid ? "#10B981" : "#F59E0B" }]}>
-                        {isPaid ? "Betalt" : "Afventer"}
-                      </Text>
+                      <Text style={[styles.payHistStatus, { color: iconColor }]}>{label}</Text>
                     </View>
                     <Text style={[styles.payHistAmount, { color: theme.text }]}>{Number(p.totalAmount).toFixed(2)} kr.</Text>
                   </View>
@@ -392,26 +395,30 @@ export default function ProfileScreen() {
       {/* All payments history modal */}
       <Modal visible={showAllPayments} transparent animationType="slide" onRequestClose={() => setShowAllPayments(false)}>
         <Pressable style={styles.sheetOverlay} onPress={() => setShowAllPayments(false)}>
-          <Pressable style={[styles.pickerSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
+          <Pressable style={[styles.payHistSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
             <View style={styles.sheetHandle} />
             <Text style={[styles.sheetTitle, { color: theme.text }]}>Betalingshistorik</Text>
             <FlatList
               data={paymentHistory}
               keyExtractor={(p: any) => String(p.id)}
-              style={styles.pickerList}
-              showsVerticalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={{ paddingBottom: 12 }}
+              showsVerticalScrollIndicator={true}
               renderItem={({ item: p }: { item: any }) => {
-                const isPaid = p.status === "approved";
+                const isApproved = p.status === "approved";
+                const isRejected = p.status === "rejected";
+                const iconColor = isApproved ? "#10B981" : isRejected ? "#EF4444" : "#F59E0B";
+                const iconBg = isApproved ? "#ECFDF5" : isRejected ? "#FEF2F2" : "#FFF7ED";
+                const iconName: any = isApproved ? "check-circle" : isRejected ? "x-circle" : "clock";
+                const label = isApproved ? "Betalt" : isRejected ? "Afvist" : "Afventer";
                 return (
                   <View style={[styles.payHistRow, { borderBottomColor: theme.borderLight }]}>
-                    <View style={[styles.payHistIcon, { backgroundColor: isPaid ? "#ECFDF5" : "#FFF7ED" }]}>
-                      <Feather name={isPaid ? "check-circle" : "clock"} size={15} color={isPaid ? "#10B981" : "#F59E0B"} />
+                    <View style={[styles.payHistIcon, { backgroundColor: iconBg }]}>
+                      <Feather name={iconName} size={15} color={iconColor} />
                     </View>
                     <View style={styles.payHistInfo}>
                       <Text style={[styles.payHistWeek, { color: theme.text }]}>{p.weekLabel}</Text>
-                      <Text style={[styles.payHistStatus, { color: isPaid ? "#10B981" : "#F59E0B" }]}>
-                        {isPaid ? "Betalt" : "Afventer"}
-                      </Text>
+                      <Text style={[styles.payHistStatus, { color: iconColor }]}>{label}</Text>
                     </View>
                     <Text style={[styles.payHistAmount, { color: theme.text }]}>{Number(p.totalAmount).toFixed(2)} kr.</Text>
                   </View>
@@ -668,6 +675,7 @@ const styles = StyleSheet.create({
   logoutConfirmBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, backgroundColor: "#EF4444", alignItems: "center" },
   logoutConfirmText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" },
   sheetOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" },
+  payHistSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingTop: 12, height: "80%", flex: 0 },
   pickerSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingTop: 12, maxHeight: "85%" },
   sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#D1D5DB", alignSelf: "center", marginBottom: 16 },
   sheetTitle: { fontSize: 20, fontFamily: "Inter_700Bold", marginBottom: 4 },
