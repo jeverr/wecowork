@@ -7,3 +7,4 @@ export * from "./posts";
 export * from "./events";
 export * from "./companies";
 export * from "./weekly-payments";
+export * from "./notifications";

@@ -10,6 +10,7 @@ import postsRouter from "./posts.js";
 import eventsRouter from "./events.js";
 import { companiesRouter, documentsRouter } from "./companies.js";
 import weeklyPaymentsRouter from "./weekly-payments.js";
+import notificationsRouter from "./notifications.js";
 
 const router: IRouter = Router();
 
@@ -25,5 +26,6 @@ router.use("/posts", postsRouter);
 router.use("/events", eventsRouter);
 router.use("/companies", companiesRouter);
 router.use("/documents", documentsRouter);
+router.use("/notifications", notificationsRouter);
 
 export default router;

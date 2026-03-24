@@ -1,7 +1,7 @@
 import { pgTable, text, serial, timestamp, integer, numeric, jsonb, pgEnum } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
-export const weeklyPaymentStatusEnum = pgEnum("weekly_payment_status", ["pending", "approved"]);
+export const weeklyPaymentStatusEnum = pgEnum("weekly_payment_status", ["pending", "approved", "rejected"]);
 
 export const weeklyPaymentsTable = pgTable("weekly_payments", {
   id: serial("id").primaryKey(),

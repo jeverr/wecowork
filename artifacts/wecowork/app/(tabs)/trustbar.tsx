@@ -67,7 +67,7 @@ interface WeeklyPayment {
     items: Array<{ productName: string; quantity: number; unitPrice: number }>;
     amount: number;
   }>;
-  status: "pending" | "approved";
+  status: "pending" | "approved" | "rejected";
   requestedAt: string;
   approvedAt: string | null;
 }
@@ -78,7 +78,7 @@ interface CurrentWeek {
   weekLabel: string;
   purchases: WeeklyPurchase[];
   totalAmount: number;
-  status: "open" | "pending" | "approved";
+  status: "open" | "pending" | "approved" | "rejected";
   previousPayments: WeeklyPayment[];
 }
 
@@ -162,6 +162,14 @@ export default function TrustbarScreen() {
         const amountInOere = Math.round(currentWeek.totalAmount * 100);
         Linking.openURL(`${MOBILEPAY_BOX_URL}?amount=${amountInOere}`).catch(() => {});
       }
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: (id: number) => apiFetch(`/weekly-payments/${id}/reject`, { method: "PATCH" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["weekly-admin-pending"] });
+      queryClient.invalidateQueries({ queryKey: ["weekly-admin-history"] });
     },
   });
 
@@ -440,6 +448,11 @@ export default function TrustbarScreen() {
                       <Text style={[styles.statusText, { color: "#10B981" }]}>Betalt</Text>
                     </View>
                   )}
+                  {payment.status === "rejected" && (
+                    <View style={[styles.statusPill, { backgroundColor: "#FEF2F2" }]}>
+                      <Text style={[styles.statusText, { color: "#EF4444" }]}>Afvist</Text>
+                    </View>
+                  )}
                 </View>
               </Pressable>
 
@@ -457,16 +470,28 @@ export default function TrustbarScreen() {
                     </View>
                   ))}
                   {payment.status === "pending" && (
-                    <WecoButton
-                      title="Godkend betaling"
-                      onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                        approveMutation.mutate(payment.id);
-                      }}
-                      loading={approveMutation.isPending}
-                      fullWidth
-                      style={{ marginTop: 12 }}
-                    />
+                    <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+                      <WecoButton
+                        title="Afvis"
+                        variant="ghost"
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                          rejectMutation.mutate(payment.id);
+                        }}
+                        loading={rejectMutation.isPending}
+                        style={{ flex: 1, borderColor: "#EF4444", borderWidth: 1 }}
+                        textStyle={{ color: "#EF4444" }}
+                      />
+                      <WecoButton
+                        title="Godkend"
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                          approveMutation.mutate(payment.id);
+                        }}
+                        loading={approveMutation.isPending}
+                        style={{ flex: 1 }}
+                      />
+                    </View>
                   )}
                 </View>
               )}

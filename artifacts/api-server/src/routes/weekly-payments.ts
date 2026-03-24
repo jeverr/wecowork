@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { weeklyPaymentsTable, purchasesTable, usersTable } from "@workspace/db/schema";
+import { weeklyPaymentsTable, purchasesTable, usersTable, notificationsTable } from "@workspace/db/schema";
 import { eq, and, gte, lte, desc } from "drizzle-orm";
 import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
 
@@ -219,6 +219,48 @@ router.get("/admin/history", authenticate, async (req: AuthRequest, res) => {
     .orderBy(desc(weeklyPaymentsTable.createdAt));
 
   res.json(rows.map(r => mapPayment(r.payment, r.userName, r.userEmail)));
+});
+
+router.patch("/:id/reject", authenticate, async (req: AuthRequest, res) => {
+  if (req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id) || id <= 0) {
+    res.status(400).json({ error: "Bad Request", message: "Ugyldigt betalings-id" });
+    return;
+  }
+
+  const payments = await db.select().from(weeklyPaymentsTable).where(eq(weeklyPaymentsTable.id, id)).limit(1);
+  if (payments.length === 0) {
+    res.status(404).json({ error: "Not Found" });
+    return;
+  }
+
+  const payment = payments[0];
+  if (payment.status !== "pending") {
+    res.status(409).json({ error: "Conflict", message: "Kun betalinger med status 'afventer' kan afvises" });
+    return;
+  }
+
+  const [updated] = await db.update(weeklyPaymentsTable)
+    .set({ status: "rejected" })
+    .where(and(eq(weeklyPaymentsTable.id, id), eq(weeklyPaymentsTable.status, "pending")))
+    .returning();
+
+  // Create in-app notification for the user
+  const users = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, payment.userId)).limit(1);
+  const totalFormatted = parseFloat(payment.totalAmount).toLocaleString("da-DK", { minimumFractionDigits: 2 }) + " kr.";
+  await db.insert(notificationsTable).values({
+    userId: payment.userId,
+    title: "Betaling afvist",
+    message: `Din betaling på ${totalFormatted} for uge ${payment.weekStart.slice(5)} er blevet afvist af administrator.`,
+    type: "rejected",
+  });
+
+  res.json(mapPayment(updated, users[0]?.name));
 });
 
 router.patch("/:id/approve", authenticate, async (req: AuthRequest, res) => {
