@@ -53,7 +53,6 @@ export default function ProfileScreen() {
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [saving, setSaving] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
-  const [showAllPayments, setShowAllPayments] = useState(false);
 
   // Multi-select company picker
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>(() => parseCompanies(user?.company));
@@ -97,14 +96,9 @@ export default function ProfileScreen() {
     },
   });
 
-  const { data: purchases = [], refetch: refetchPurchases } = useQuery({
-    queryKey: ["purchases"],
-    queryFn: () => apiFetch("/purchases"),
-  });
-
-  const { data: paymentHistory = [] } = useQuery<any[]>({
-    queryKey: ["weekly-history"],
-    queryFn: () => apiFetch("/weekly-payments/history"),
+  const { data: invoices = [], refetch: refetchInvoices } = useQuery<any[]>({
+    queryKey: ["invoices"],
+    queryFn: () => apiFetch("/invoices"),
     enabled: user?.role !== "admin",
   });
 
@@ -146,11 +140,13 @@ export default function ProfileScreen() {
 
   const companyDisplayValue = parseCompanies(user?.company).join(", ") || "–";
 
-  const totalSpent = purchases.reduce((sum: number, p: any) => sum + (p.totalAmount ?? 0), 0);
+  const unpaidInvoices = invoices.filter((inv: any) => inv.status === "pending" || inv.status === "unpaid");
+  const paidInvoices = invoices.filter((inv: any) => inv.status === "approved" || inv.status === "paid");
+  const totalSpent = invoices.reduce((sum: number, inv: any) => sum + (inv.amount ?? 0), 0);
   const thisMonth = new Date().getMonth();
-  const monthlySpent = purchases
-    .filter((p: any) => new Date(p.createdAt).getMonth() === thisMonth)
-    .reduce((sum: number, p: any) => sum + (p.totalAmount ?? 0), 0);
+  const monthlySpent = invoices
+    .filter((inv: any) => new Date(inv.date).getMonth() === thisMonth)
+    .reduce((sum: number, inv: any) => sum + (inv.amount ?? 0), 0);
 
   const InfoRow = ({ icon, label, value }: { icon: any; label: string; value: string }) => (
     <View style={[styles.infoRow, { borderBottomColor: theme.borderLight }]}>
@@ -184,7 +180,7 @@ export default function ProfileScreen() {
       style={[styles.container, { backgroundColor: theme.background }]}
       contentContainerStyle={{ paddingBottom: bottomPad + 100 }}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={refetchPurchases} tintColor={theme.accent} />}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={refetchInvoices} tintColor={theme.accent} />}
     >
       {/* Header */}
       <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: theme.primary }]}>
@@ -209,8 +205,8 @@ export default function ProfileScreen() {
           <Text style={[styles.statLabel, { color: theme.textMuted }]}>kr. denne måned</Text>
         </View>
         <View style={[styles.statBox, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
-          <Text style={[styles.statNum, { color: theme.text }]}>{purchases.length}</Text>
-          <Text style={[styles.statLabel, { color: theme.textMuted }]}>køb i alt</Text>
+          <Text style={[styles.statNum, { color: theme.text }]}>{invoices.length}</Text>
+          <Text style={[styles.statLabel, { color: theme.textMuted }]}>regninger</Text>
         </View>
         <View style={[styles.statBox, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
           <Text style={[styles.statNum, { color: theme.text }]}>{totalSpent.toFixed(0)}</Text>
@@ -285,71 +281,32 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        {/* Recent purchases */}
-        {purchases.length > 0 && (
+        {/* Regninger */}
+        {user?.role !== "admin" && (
           <>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Seneste køb</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Regninger</Text>
             <View style={[styles.card, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
-              {purchases.slice(0, 3).map((p: any) => (
-                <View key={p.id} style={[styles.purchaseRow, { borderBottomColor: theme.borderLight }]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.purchaseItems, { color: theme.text }]}>
-                      {p.items.map((i: any) => `${i.productName} x${i.quantity}`).join(", ")}
-                    </Text>
-                    <Text style={[styles.purchaseDate, { color: theme.textMuted }]}>
-                      {new Date(p.createdAt).toLocaleDateString("da-DK")}
-                    </Text>
-                  </View>
-                  <Text style={[styles.purchaseAmount, { color: theme.accent, flexShrink: 0 }]}>
-                    {Number(p.totalAmount).toFixed(2)} kr.
+              <View style={styles.invoiceCountRow}>
+                <View style={[styles.invoiceCountBox, { backgroundColor: unpaidInvoices.length > 0 ? "#FEF2F2" : theme.background, borderColor: unpaidInvoices.length > 0 ? "#FECACA" : theme.borderLight }]}>
+                  <Text style={[styles.invoiceCountNum, { color: unpaidInvoices.length > 0 ? "#EF4444" : theme.textMuted }]}>
+                    {unpaidInvoices.length}
                   </Text>
+                  <Text style={[styles.invoiceCountLabel, { color: unpaidInvoices.length > 0 ? "#EF4444" : theme.textMuted }]}>Ubetalt</Text>
                 </View>
-              ))}
-            </View>
-          </>
-        )}
-
-        {/* Payment history */}
-        {user?.role !== "admin" && paymentHistory.length > 0 && (
-          <>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Betalingshistorik</Text>
-              {paymentHistory.length > 5 && (
-                <Pressable onPress={() => setShowAllPayments(true)}>
-                  <Text style={[styles.seeAllText, { color: theme.accent }]}>Se alle</Text>
-                </Pressable>
-              )}
-            </View>
-            <View style={[styles.card, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
-              {paymentHistory.slice(0, 5).map((p: any) => {
-                const isApproved = p.status === "approved";
-                const isRejected = p.status === "rejected";
-                const iconColor = isApproved ? "#10B981" : isRejected ? "#EF4444" : "#F59E0B";
-                const iconBg = isApproved ? "#ECFDF5" : isRejected ? "#FEF2F2" : "#FFF7ED";
-                const iconName: any = isApproved ? "check-circle" : isRejected ? "x-circle" : "clock";
-                const label = isApproved ? "Betalt" : isRejected ? "Afvist" : "Afventer";
-                return (
-                  <View key={p.id} style={[styles.payHistRow, { borderBottomColor: theme.borderLight }]}>
-                    <View style={[styles.payHistIcon, { backgroundColor: iconBg }]}>
-                      <Feather name={iconName} size={15} color={iconColor} />
-                    </View>
-                    <View style={styles.payHistInfo}>
-                      <Text style={[styles.payHistWeek, { color: theme.text }]}>{p.weekLabel}</Text>
-                      <Text style={[styles.payHistStatus, { color: iconColor }]}>{label}</Text>
-                    </View>
-                    <Text style={[styles.payHistAmount, { color: theme.text }]}>{Number(p.totalAmount).toFixed(2)} kr.</Text>
-                  </View>
-                );
-              })}
-              {paymentHistory.length > 5 && (
-                <Pressable
-                  onPress={() => setShowAllPayments(true)}
-                  style={[styles.seeAllRow, { borderTopColor: theme.borderLight }]}
-                >
-                  <Text style={[styles.seeAllRowText, { color: theme.accent }]}>Se alle {paymentHistory.length} uger</Text>
-                  <Feather name="chevron-right" size={15} color={theme.accent} />
-                </Pressable>
-              )}
+                <View style={[styles.invoiceCountBox, { backgroundColor: paidInvoices.length > 0 ? "#ECFDF5" : theme.background, borderColor: paidInvoices.length > 0 ? "#A7F3D0" : theme.borderLight }]}>
+                  <Text style={[styles.invoiceCountNum, { color: paidInvoices.length > 0 ? "#10B981" : theme.textMuted }]}>
+                    {paidInvoices.length}
+                  </Text>
+                  <Text style={[styles.invoiceCountLabel, { color: paidInvoices.length > 0 ? "#10B981" : theme.textMuted }]}>Godkendt</Text>
+                </View>
+              </View>
+              <Pressable
+                onPress={() => router.push("/regninger")}
+                style={({ pressed }) => [styles.seeAllRow, { borderTopColor: theme.borderLight }, pressed && { opacity: 0.7 }]}
+              >
+                <Text style={[styles.seeAllRowText, { color: theme.accent }]}>Se alle regninger</Text>
+                <Feather name="chevron-right" size={15} color={theme.accent} />
+              </Pressable>
             </View>
           </>
         )}
@@ -392,48 +349,6 @@ export default function ProfileScreen() {
         </Pressable>
       </Modal>
 
-      {/* All payments history modal */}
-      <Modal visible={showAllPayments} transparent animationType="slide" onRequestClose={() => setShowAllPayments(false)}>
-        <Pressable style={styles.sheetOverlay} onPress={() => setShowAllPayments(false)}>
-          <Pressable style={[styles.payHistSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
-            <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { color: theme.text }]}>Betalingshistorik</Text>
-            <FlatList
-              data={paymentHistory}
-              keyExtractor={(p: any) => String(p.id)}
-              style={{ flex: 1 }}
-              contentContainerStyle={{ paddingBottom: 12 }}
-              showsVerticalScrollIndicator={true}
-              renderItem={({ item: p }: { item: any }) => {
-                const isApproved = p.status === "approved";
-                const isRejected = p.status === "rejected";
-                const iconColor = isApproved ? "#10B981" : isRejected ? "#EF4444" : "#F59E0B";
-                const iconBg = isApproved ? "#ECFDF5" : isRejected ? "#FEF2F2" : "#FFF7ED";
-                const iconName: any = isApproved ? "check-circle" : isRejected ? "x-circle" : "clock";
-                const label = isApproved ? "Betalt" : isRejected ? "Afvist" : "Afventer";
-                return (
-                  <View style={[styles.payHistRow, { borderBottomColor: theme.borderLight }]}>
-                    <View style={[styles.payHistIcon, { backgroundColor: iconBg }]}>
-                      <Feather name={iconName} size={15} color={iconColor} />
-                    </View>
-                    <View style={styles.payHistInfo}>
-                      <Text style={[styles.payHistWeek, { color: theme.text }]}>{p.weekLabel}</Text>
-                      <Text style={[styles.payHistStatus, { color: iconColor }]}>{label}</Text>
-                    </View>
-                    <Text style={[styles.payHistAmount, { color: theme.text }]}>{Number(p.totalAmount).toFixed(2)} kr.</Text>
-                  </View>
-                );
-              }}
-            />
-            <Pressable
-              onPress={() => setShowAllPayments(false)}
-              style={[styles.cancelBtn, { borderColor: theme.border, marginTop: 12, marginBottom: 8 }]}
-            >
-              <Text style={[styles.cancelBtnText, { color: theme.text }]}>Luk</Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
 
       {/* Company multi-select picker modal */}
       <Modal visible={showCompanyPicker} transparent animationType="slide" onRequestClose={() => setShowCompanyPicker(false)}>
@@ -709,4 +624,15 @@ const styles = StyleSheet.create({
   seeAllText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   seeAllRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 12, borderTopWidth: 1 },
   seeAllRowText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+
+  invoiceCountRow: { flexDirection: "row", gap: 12, padding: 14, paddingBottom: 14 },
+  invoiceCountBox: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  invoiceCountNum: { fontSize: 28, fontFamily: "Inter_700Bold", marginBottom: 4 },
+  invoiceCountLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
 });
