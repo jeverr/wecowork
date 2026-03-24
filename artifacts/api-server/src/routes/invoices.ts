@@ -16,10 +16,18 @@ function formatWeekLabel(weekStart: string, weekEnd: string): string {
 router.get("/", authenticate, async (req: AuthRequest, res) => {
   const userId = req.userId!;
 
-  // Fetch weekly_payments for user (pending + approved + rejected)
+  // Fetch weekly_payments for user (pending + approved only; rejected excluded)
   const weeklyPayments = await db.select()
     .from(weeklyPaymentsTable)
-    .where(eq(weeklyPaymentsTable.userId, userId))
+    .where(
+      and(
+        eq(weeklyPaymentsTable.userId, userId),
+        or(
+          eq(weeklyPaymentsTable.status, "pending"),
+          eq(weeklyPaymentsTable.status, "approved"),
+        )
+      )
+    )
     .orderBy(desc(weeklyPaymentsTable.requestedAt));
 
   // Fetch bookings for user that have a cost (podcast/paid rooms)
