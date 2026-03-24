@@ -81,11 +81,10 @@ export default function ProfileScreen() {
 
   const createCompanyMutation = useMutation({
     mutationFn: (data: { name: string; industry?: string; description?: string; website?: string }) =>
-      fetch(`${API_BASE}/companies`, {
+      apiFetch("/companies", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
-      }).then(r => r.json()),
+      }),
     onSuccess: (company: Company) => {
       queryClient.invalidateQueries({ queryKey: ["companies"] });
       setSelectedCompanies(prev => prev.includes(company.name) ? prev : [...prev, company.name]);
