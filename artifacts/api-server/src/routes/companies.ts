@@ -187,4 +187,35 @@ documentsRouter.get("/", authenticate, async (_req, res) => {
   })));
 });
 
+documentsRouter.patch("/:id", authenticate, async (req: AuthRequest, res) => {
+  if (req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden", message: "Kun administratorer kan redigere dokumenter" });
+    return;
+  }
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Bad Request", message: "Ugyldigt ID" });
+    return;
+  }
+  const { title, content, category } = req.body;
+  const updates: Record<string, unknown> = {};
+  if (title !== undefined) updates.title = title;
+  if (content !== undefined) updates.content = content;
+  if (category !== undefined) updates.category = category;
+  updates.updatedAt = new Date();
+  const [doc] = await db.update(documentsTable).set(updates).where(eq(documentsTable.id, id)).returning();
+  if (!doc) {
+    res.status(404).json({ error: "Not Found", message: "Dokument ikke fundet" });
+    return;
+  }
+  res.json({
+    id: doc.id,
+    title: doc.title,
+    content: doc.content,
+    category: doc.category,
+    createdAt: doc.createdAt.toISOString(),
+    updatedAt: doc.updatedAt.toISOString(),
+  });
+});
+
 export default companiesRouter;
