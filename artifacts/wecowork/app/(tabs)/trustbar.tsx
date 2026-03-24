@@ -670,7 +670,7 @@ export default function TrustbarScreen() {
       {/* Bill sheet modal */}
       <Modal visible={showBillSheet} transparent animationType="slide" onRequestClose={() => setShowBillSheet(false)}>
         <Pressable style={styles.modalOverlay} onPress={() => setShowBillSheet(false)}>
-          <Pressable style={[styles.billSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
+          <View style={[styles.billSheet, { backgroundColor: theme.backgroundCard }]}>
             <View style={styles.cartHandle} />
             <View style={styles.billSheetHeader}>
               <Text style={[styles.editTitle, { color: theme.text }]}>Regninger</Text>
@@ -815,7 +815,7 @@ export default function TrustbarScreen() {
                 )
               )}
             </ScrollView>
-          </Pressable>
+          </View>
         </Pressable>
       </Modal>
 
