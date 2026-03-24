@@ -121,9 +121,8 @@ export async function sendInvoiceEmail(invoiceData: InvoiceData): Promise<void> 
 </html>`;
 
   try {
-    const fromAddress = process.env.RESEND_FROM_EMAIL ?? "onboarding@resend.dev";
     const { error } = await client.emails.send({
-      from: `Wecowork <${fromAddress}>`,
+      from: "Wecowork <onboarding@resend.dev>",
       to: invoiceData.customerEmail,
       subject: `Faktura ${invoiceData.invoiceNumber} – ${invoiceData.roomName}`,
       html,
