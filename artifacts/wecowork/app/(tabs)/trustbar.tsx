@@ -158,10 +158,8 @@ export default function TrustbarScreen() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["weekly-current"] });
       setShowMarkPaidConfirm(false);
-      if (Platform.OS !== "web" && currentWeek) {
-        const amount = Math.round(currentWeek.totalAmount);
-        const url = `mobilepay://send?phone=${MOBILEPAY_RECIPIENT}&amount=${amount}&comment=Wecowork%20Trustbar`;
-        Linking.openURL(url).catch(() => {});
+      if (Platform.OS !== "web") {
+        Linking.openURL("mobilepay://").catch(() => {});
       }
     },
   });
@@ -620,7 +618,7 @@ export default function TrustbarScreen() {
               <View style={[styles.mobilePayHint, { backgroundColor: "#EBF5FF", borderColor: "#BFDBFE" }]}>
                 <Feather name="smartphone" size={13} color="#3B82F6" />
                 <Text style={[styles.mobilePayHintText, { color: "#1D4ED8" }]}>
-                  MobilePay åbner automatisk til <Text style={{ fontWeight: "700" }}>6416CN</Text>
+                  MobilePay åbner — søg på <Text style={{ fontWeight: "700" }}>6416CN</Text>
                 </Text>
               </View>
             )}
