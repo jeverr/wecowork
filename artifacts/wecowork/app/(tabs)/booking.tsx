@@ -713,7 +713,9 @@ export default function BookingScreen() {
               paddingHorizontal: 12,
               paddingVertical: 5,
               borderRadius: 20,
-              backgroundColor: activeTab === "mybookings" ? theme.primary : theme.backgroundSecondary,
+              borderWidth: 1,
+              borderColor: activeTab === "mybookings" ? theme.primary : theme.border,
+              backgroundColor: activeTab === "mybookings" ? theme.primary : "transparent",
             }}
           >
             <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: activeTab === "mybookings" ? "#FFFFFF" : theme.textMuted }}>
