@@ -264,7 +264,7 @@ export default function RegisterScreen() {
           >
             <Pressable
               style={[showAddCompany ? styles.addSheet : styles.pickerSheet, { backgroundColor: theme.backgroundCard }]}
-              onPress={e => e.stopPropagation()}
+              onPress={e => { e.stopPropagation(); Keyboard.dismiss(); }}
             >
               <View style={styles.sheetHandle} />
 
