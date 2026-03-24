@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
+import { useLocalSearchParams } from "expo-router";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Alert,
@@ -567,6 +568,7 @@ export default function BookingScreen() {
   const bottomPad = isWeb ? 34 : insets.bottom;
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const params = useLocalSearchParams<{ roomId?: string }>();
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedMonthOffset, setSelectedMonthOffset] = useState(0);
@@ -643,6 +645,14 @@ export default function BookingScreen() {
       setSelectedRoomId(rooms[0].id);
     }
   }, [rooms]);
+
+  useEffect(() => {
+    if (params.roomId && rooms.length > 0) {
+      const id = Number(params.roomId);
+      const found = rooms.find(r => r.id === id);
+      if (found) setSelectedRoomId(found.id);
+    }
+  }, [params.roomId, rooms]);
 
   const selectedRoom = rooms.find(r => r.id === selectedRoomId) ?? null;
 

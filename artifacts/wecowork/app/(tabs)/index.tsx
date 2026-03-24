@@ -171,7 +171,7 @@ export default function HomeScreen() {
             <QuickTile icon="calendar" label="Book lokale" color="#10B981" onPress={() => router.push("/(tabs)/booking")} />
             <QuickTile icon="message-square" label="Opslag" color="#F59E0B" onPress={() => router.push("/(tabs)/feed")} />
             <QuickTile icon="briefcase" label="Virksomheder" color="#8B5CF6" onPress={() => router.push("/companies")} />
-            <QuickTile icon="mic" label="Podcast" color="#EF4444" onPress={() => router.push("/(tabs)/booking")} />
+            <QuickTile icon="mic" label="Podcast" color="#EF4444" onPress={() => router.push("/podcast")} />
             <QuickTile icon="file-text" label="Dokumenter" color="#6B7280" onPress={() => router.push("/documents")} />
           </View>
 
