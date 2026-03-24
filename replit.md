@@ -106,7 +106,7 @@ Expo React Native app — "Wecowork" Danish coworking space mobile app for iOS, 
 - Tab navigation: 5 tabs (Hjem, Trustbar, Booking, Feed, Profil) with BlurView background on iOS
 - Home: Dashboard with quick access tiles, pinned announcements, upcoming events
 - Trustbar: Product catalog by category, cart with quantity controls, checkout with Alert confirmation
-- Booking: Date picker, room cards (meeting + podcast), booking modal with time selection, "Mine bookinger" tab
+- Booking: Date picker, room cards (meeting + podcast), booking modal with time selection, "Mine bookinger" tab, podcast payment flow (MobilePay), admin podcast payments overview
 - Feed: Post list with author avatars, create post modal, post detail with comments
 - Profile: User info display/edit, purchase history stats, logout
 - Auxiliary screens: Events (with RSVP toggle), Companies, Documents (with in-app reader)

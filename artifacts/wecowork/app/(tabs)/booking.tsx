@@ -7,6 +7,7 @@ import {
   Animated,
   Dimensions,
   FlatList,
+  Linking,
   Modal,
   PanResponder,
   Platform,
@@ -46,8 +47,9 @@ interface Booking {
   title: string;
   startTime: string;
   endTime: string;
-  totalCost?: number;
+  totalCost?: number | null;
   status: "confirmed" | "cancelled";
+  paymentStatus: "unpaid" | "paid" | "free";
   createdAt: string;
 }
 
@@ -261,29 +263,75 @@ function BookingItem({ booking, onCancel, canDelete }: { booking: Booking; onCan
   const theme = Colors[colorScheme ?? "light"];
   const start = new Date(booking.startTime);
   const end = new Date(booking.endTime);
+  const isPodcast = booking.paymentStatus !== "free";
+
+  const handleMobilePay = () => {
+    const amount = booking.totalCost ? Math.round(booking.totalCost) : 0;
+    const url = `mobilepay://send?phone=28181983&amount=${amount}&comment=Podcastrum`;
+    Linking.canOpenURL(url).then(supported => {
+      if (supported) {
+        Linking.openURL(url);
+      } else {
+        Linking.openURL(`https://mobilepay.dk`);
+      }
+    });
+  };
 
   return (
-    <View style={[styles.bookingItem, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
-      <View style={[styles.bookingTimeBar, { backgroundColor: theme.accentLight }]}>
-        <Text style={[styles.bookingTime, { color: theme.accent }]}>
-          {start.getHours().toString().padStart(2, "0")}:{start.getMinutes().toString().padStart(2, "0")}
-        </Text>
-        <Feather name="arrow-right" size={12} color={theme.accent} />
-        <Text style={[styles.bookingTime, { color: theme.accent }]}>
-          {end.getHours().toString().padStart(2, "0")}:{end.getMinutes().toString().padStart(2, "0")}
-        </Text>
+    <View style={[styles.bookingItem, { backgroundColor: theme.backgroundCard, borderColor: theme.border, flexDirection: "column", alignItems: "stretch" }]}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <View style={[styles.bookingTimeBar, { backgroundColor: theme.accentLight }]}>
+          <Text style={[styles.bookingTime, { color: theme.accent }]}>
+            {start.getHours().toString().padStart(2, "0")}:{start.getMinutes().toString().padStart(2, "0")}
+          </Text>
+          <Feather name="arrow-right" size={12} color={theme.accent} />
+          <Text style={[styles.bookingTime, { color: theme.accent }]}>
+            {end.getHours().toString().padStart(2, "0")}:{end.getMinutes().toString().padStart(2, "0")}
+          </Text>
+        </View>
+        <View style={styles.bookingInfo}>
+          <Text style={[styles.bookingTitle, { color: theme.text }]}>{booking.title}</Text>
+          <Text style={[styles.bookingRoom, { color: theme.textMuted }]}>{booking.roomName}</Text>
+          <Text style={[styles.bookingRoom, { color: theme.textMuted }]}>
+            {start.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
+          </Text>
+        </View>
+        {isPodcast && booking.paymentStatus === "unpaid" && (
+          <View style={{ backgroundColor: "#FEF3C7", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, marginRight: 6 }}>
+            <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#D97706" }}>
+              {booking.totalCost ? `${Math.round(booking.totalCost)} kr.` : "Ubetalt"}
+            </Text>
+          </View>
+        )}
+        {isPodcast && booking.paymentStatus === "paid" && (
+          <View style={{ backgroundColor: "#D1FAE5", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, marginRight: 6 }}>
+            <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#059669" }}>Betalt</Text>
+          </View>
+        )}
+        {canDelete && (
+          <Pressable onPress={onCancel} style={styles.cancelBtn}>
+            <Feather name="trash-2" size={16} color="#EF4444" />
+          </Pressable>
+        )}
       </View>
-      <View style={styles.bookingInfo}>
-        <Text style={[styles.bookingTitle, { color: theme.text }]}>{booking.title}</Text>
-        <Text style={[styles.bookingRoom, { color: theme.textMuted }]}>{booking.roomName}</Text>
-        <Text style={[styles.bookingRoom, { color: theme.textMuted }]}>
-          {start.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
-        </Text>
-        <Text style={[styles.bookingUser, { color: theme.textSecondary }]}>{booking.userName}</Text>
-      </View>
-      {canDelete && (
-        <Pressable onPress={onCancel} style={styles.cancelBtn}>
-          <Feather name="trash-2" size={16} color="#EF4444" />
+      {isPodcast && booking.paymentStatus === "unpaid" && (
+        <Pressable
+          onPress={handleMobilePay}
+          style={{
+            marginTop: 10,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+            backgroundColor: "#5C2D91",
+            borderRadius: 10,
+            paddingVertical: 9,
+          }}
+        >
+          <Feather name="smartphone" size={15} color="#FFFFFF" />
+          <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" }}>
+            Betal via MobilePay {booking.totalCost ? `(${Math.round(booking.totalCost)} kr.)` : ""}
+          </Text>
         </Pressable>
       )}
     </View>
@@ -551,8 +599,10 @@ export default function BookingScreen() {
   const [bookingTitle, setBookingTitle] = useState("");
   const [startHour, setStartHour] = useState(9);
   const [endHour, setEndHour] = useState(9.5);
-  const [activeTab, setActiveTab] = useState<"rooms" | "mybookings">("rooms");
+  const [activeTab, setActiveTab] = useState<"rooms" | "mybookings" | "adminpodcast">("rooms");
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
+  const [markPaidTarget, setMarkPaidTarget] = useState<Booking | null>(null);
+  const [showUnpaidOnly, setShowUnpaidOnly] = useState(false);
 
   const sheetTranslateY = useRef(new Animated.Value(600)).current;
 
@@ -635,6 +685,26 @@ export default function BookingScreen() {
     queryFn: () => apiFetch(`/bookings?userId=${user?.id}`),
   });
 
+  const isAdmin = user?.role === "admin";
+
+  const { data: podcastPayments = [], refetch: refetchPodcastPayments } = useQuery<Booking[]>({
+    queryKey: ["podcastPayments"],
+    queryFn: () => apiFetch("/bookings/podcast-payments"),
+    enabled: isAdmin,
+  });
+
+  const markPaidMutation = useMutation({
+    mutationFn: (id: number) => apiFetch(`/bookings/${id}/mark-paid`, { method: "PATCH" }),
+    onSuccess: () => {
+      setMarkPaidTarget(null);
+      queryClient.invalidateQueries({ queryKey: ["podcastPayments"] });
+      queryClient.invalidateQueries({ queryKey: ["myBookings"] });
+    },
+    onError: () => {
+      setMarkPaidTarget(null);
+    },
+  });
+
   const createBookingMutation = useMutation({
     mutationFn: (data: { roomId: number; title: string; startTime: string; endTime: string }) =>
       apiFetch("/bookings", { method: "POST", body: JSON.stringify(data) }),
@@ -707,21 +777,40 @@ export default function BookingScreen() {
       <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: theme.backgroundCard, borderBottomColor: theme.border }]}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
           <Text style={[styles.headerTitle, { color: theme.text }]}>Booking</Text>
-          <Pressable
-            onPress={() => { Haptics.selectionAsync(); setActiveTab(activeTab === "mybookings" ? "rooms" : "mybookings"); }}
-            style={{
-              paddingHorizontal: 12,
-              paddingVertical: 5,
-              borderRadius: 20,
-              borderWidth: 1,
-              borderColor: activeTab === "mybookings" ? theme.primary : theme.border,
-              backgroundColor: activeTab === "mybookings" ? theme.primary : "transparent",
-            }}
-          >
-            <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: activeTab === "mybookings" ? "#FFFFFF" : theme.textMuted }}>
-              Mine bookinger
-            </Text>
-          </Pressable>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {isAdmin && (
+              <Pressable
+                onPress={() => { Haptics.selectionAsync(); setActiveTab(activeTab === "adminpodcast" ? "rooms" : "adminpodcast"); }}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 5,
+                  borderRadius: 20,
+                  borderWidth: 1,
+                  borderColor: activeTab === "adminpodcast" ? "#7C3AED" : theme.border,
+                  backgroundColor: activeTab === "adminpodcast" ? "#7C3AED" : "transparent",
+                }}
+              >
+                <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: activeTab === "adminpodcast" ? "#FFFFFF" : theme.textMuted }}>
+                  Podcast
+                </Text>
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() => { Haptics.selectionAsync(); setActiveTab(activeTab === "mybookings" ? "rooms" : "mybookings"); }}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 5,
+                borderRadius: 20,
+                borderWidth: 1,
+                borderColor: activeTab === "mybookings" ? theme.primary : theme.border,
+                backgroundColor: activeTab === "mybookings" ? theme.primary : "transparent",
+              }}
+            >
+              <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: activeTab === "mybookings" ? "#FFFFFF" : theme.textMuted }}>
+                Mine bookinger
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* Month tabs */}
@@ -777,7 +866,7 @@ export default function BookingScreen() {
 
       </View>
 
-      {activeTab === "rooms" ? (
+      {activeTab === "rooms" && (
         <View style={{ flex: 1 }}>
           {/* Room chip selector */}
           <View style={[styles.chipRow, { borderBottomColor: theme.border }]}>
@@ -840,7 +929,9 @@ export default function BookingScreen() {
             </View>
           )}
         </View>
-      ) : (
+      )}
+
+      {activeTab === "mybookings" && (
         <FlatList
           data={myBookings.filter(b => b.status === "confirmed")}
           keyExtractor={b => String(b.id)}
@@ -861,6 +952,112 @@ export default function BookingScreen() {
             />
           )}
         />
+      )}
+
+      {activeTab === "adminpodcast" && (
+        <View style={{ flex: 1 }}>
+          {/* Admin Podcast Payments Panel */}
+          <View style={{ flexDirection: "row", paddingHorizontal: 20, paddingTop: 14, gap: 8 }}>
+            <Pressable
+              onPress={() => setShowUnpaidOnly(false)}
+              style={{
+                paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, borderWidth: 1,
+                borderColor: !showUnpaidOnly ? "#7C3AED" : theme.border,
+                backgroundColor: !showUnpaidOnly ? "#7C3AED" : "transparent",
+              }}
+            >
+              <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: !showUnpaidOnly ? "#FFFFFF" : theme.textMuted }}>Alle</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setShowUnpaidOnly(true)}
+              style={{
+                paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, borderWidth: 1,
+                borderColor: showUnpaidOnly ? "#D97706" : theme.border,
+                backgroundColor: showUnpaidOnly ? "#FEF3C7" : "transparent",
+              }}
+            >
+              <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: showUnpaidOnly ? "#D97706" : theme.textMuted }}>
+                {`Ubetalt${podcastPayments.filter(b => b.paymentStatus === "unpaid").length > 0 ? ` (${podcastPayments.filter(b => b.paymentStatus === "unpaid").length})` : ""}`}
+              </Text>
+            </Pressable>
+          </View>
+          <FlatList
+            data={showUnpaidOnly ? podcastPayments.filter(b => b.paymentStatus === "unpaid") : podcastPayments}
+            keyExtractor={b => String(b.id)}
+            contentContainerStyle={{ padding: 20, paddingTop: 12, paddingBottom: bottomPad + 100, gap: 10 }}
+            showsVerticalScrollIndicator={false}
+            refreshControl={<RefreshControl refreshing={false} onRefresh={refetchPodcastPayments} tintColor="#7C3AED" />}
+            ListEmptyComponent={() => (
+              <View style={[styles.emptyBox, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+                <Feather name="mic" size={32} color={theme.textMuted} />
+                <Text style={[styles.emptyText, { color: theme.textMuted }]}>
+                  {showUnpaidOnly ? "Ingen ubetalte podcast-bookinger" : "Ingen podcast-bookinger endnu"}
+                </Text>
+              </View>
+            )}
+            renderItem={({ item: ppItem }) => {
+              const ppStart = new Date(ppItem.startTime);
+              const ppEnd = new Date(ppItem.endTime);
+              const ppIsPaid = ppItem.paymentStatus === "paid";
+              return (
+                <View style={[styles.bookingItem, { backgroundColor: theme.backgroundCard, borderColor: theme.border, flexDirection: "column", alignItems: "stretch" }]}>
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <View style={[styles.bookingTimeBar, { backgroundColor: ppIsPaid ? "#D1FAE5" : "#FEF3C7" }]}>
+                      <Text style={[styles.bookingTime, { color: ppIsPaid ? "#059669" : "#D97706" }]}>
+                        {ppStart.getHours().toString().padStart(2, "0")}:{ppStart.getMinutes().toString().padStart(2, "0")}
+                      </Text>
+                      <Feather name="arrow-right" size={12} color={ppIsPaid ? "#059669" : "#D97706"} />
+                      <Text style={[styles.bookingTime, { color: ppIsPaid ? "#059669" : "#D97706" }]}>
+                        {ppEnd.getHours().toString().padStart(2, "0")}:{ppEnd.getMinutes().toString().padStart(2, "0")}
+                      </Text>
+                    </View>
+                    <View style={styles.bookingInfo}>
+                      <Text style={[styles.bookingTitle, { color: theme.text }]}>{ppItem.title}</Text>
+                      <Text style={[styles.bookingRoom, { color: theme.textMuted }]}>{ppItem.userName}</Text>
+                      <Text style={[styles.bookingRoom, { color: theme.textMuted }]}>
+                        {ppStart.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: "flex-end", gap: 4 }}>
+                      {!!ppItem.totalCost && (
+                        <Text style={{ fontSize: 13, fontFamily: "Inter_700Bold", color: theme.text }}>
+                          {Math.round(ppItem.totalCost)} kr.
+                        </Text>
+                      )}
+                      {ppIsPaid ? (
+                        <View style={{ backgroundColor: "#D1FAE5", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>
+                          <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#059669" }}>Betalt</Text>
+                        </View>
+                      ) : (
+                        <View style={{ backgroundColor: "#FEF3C7", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>
+                          <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#D97706" }}>Ubetalt</Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+                  {!ppIsPaid && (
+                    <Pressable
+                      onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); setMarkPaidTarget(ppItem); }}
+                      style={{
+                        marginTop: 10,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 6,
+                        backgroundColor: "#7C3AED",
+                        borderRadius: 10,
+                        paddingVertical: 9,
+                      }}
+                    >
+                      <Feather name="check-circle" size={15} color="#FFFFFF" />
+                      <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" }}>Marker som betalt</Text>
+                    </Pressable>
+                  )}
+                </View>
+              );
+            }}
+          />
+        </View>
       )}
 
       {/* Book Modal */}
@@ -980,6 +1177,42 @@ export default function BookingScreen() {
               >
                 <Text style={styles.deleteConfirmText}>
                   {cancelMutation.isPending ? "..." : "Ja, annuller"}
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Mark paid confirmation modal */}
+      <Modal visible={!!markPaidTarget} transparent animationType="fade" onRequestClose={() => setMarkPaidTarget(null)}>
+        <Pressable style={styles.deleteOverlay} onPress={() => setMarkPaidTarget(null)}>
+          <Pressable style={[styles.deleteSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
+            <View style={[styles.deleteIconCircle, { backgroundColor: "#D1FAE5" }]}>
+              <Feather name="check-circle" size={24} color="#059669" />
+            </View>
+            <Text style={[styles.deleteTitle, { color: theme.text }]}>Marker som betalt</Text>
+            <Text style={[styles.deleteDesc, { color: theme.textSecondary }]}>
+              Bekræft at du har modtaget betaling for{"\n"}
+              <Text style={{ fontFamily: "Inter_600SemiBold" }}>{markPaidTarget?.title}</Text>
+              {markPaidTarget?.totalCost ? <Text> ({Math.round(markPaidTarget.totalCost)} kr.)</Text> : null}
+              {"\n"}booket af <Text style={{ fontFamily: "Inter_600SemiBold" }}>{markPaidTarget?.userName}</Text>?
+            </Text>
+            <View style={styles.deleteActions}>
+              <Pressable
+                onPress={() => setMarkPaidTarget(null)}
+                style={[styles.deleteCancelBtn, { borderColor: theme.border }]}
+              >
+                <Text style={[styles.deleteCancelText, { color: theme.text }]}>Annuller</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  if (markPaidTarget) markPaidMutation.mutate(markPaidTarget.id);
+                }}
+                style={[styles.deleteConfirmBtn, { backgroundColor: "#059669" }]}
+              >
+                <Text style={styles.deleteConfirmText}>
+                  {markPaidMutation.isPending ? "..." : "Ja, betalt"}
                 </Text>
               </Pressable>
             </View>

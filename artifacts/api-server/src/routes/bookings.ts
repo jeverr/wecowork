@@ -1,6 +1,7 @@
+"use no memo";
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { bookingsTable, roomsTable, usersTable } from "@workspace/db/schema";
+import { bookingsTable, roomsTable, usersTable, notificationsTable } from "@workspace/db/schema";
 import { eq, and, lt, gt, lte, gte } from "drizzle-orm";
 import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
 
@@ -13,6 +14,7 @@ router.get("/", authenticate, async (req: AuthRequest, res) => {
     booking: bookingsTable,
     userName: usersTable.name,
     roomName: roomsTable.name,
+    roomType: roomsTable.type,
   }).from(bookingsTable)
     .leftJoin(usersTable, eq(bookingsTable.userId, usersTable.id))
     .leftJoin(roomsTable, eq(bookingsTable.roomId, roomsTable.id));
@@ -43,6 +45,7 @@ router.get("/", authenticate, async (req: AuthRequest, res) => {
     endTime: booking.endTime.toISOString(),
     totalCost: booking.totalCost ? parseFloat(booking.totalCost) : null,
     status: booking.status,
+    paymentStatus: booking.paymentStatus,
     createdAt: booking.createdAt.toISOString(),
   })));
 });
@@ -53,7 +56,6 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
   const start = new Date(startTime);
   const end = new Date(endTime);
 
-  // Check for conflicts — back-to-back bookings are allowed (strict inequalities)
   const conflicts = await db.select().from(bookingsTable).where(
     and(
       eq(bookingsTable.roomId, roomId),
@@ -75,8 +77,11 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     totalCost = String(parseFloat(rooms[0].hourlyRate) * hours);
   }
 
-  const users = await db.select().from(usersTable).where(eq(usersTable.id, req.userId!)).limit(1);
   const roomRow = rooms[0];
+  const isPodcast = roomRow?.type === "podcast";
+  const paymentStatus = isPodcast ? "unpaid" : "free";
+
+  const users = await db.select().from(usersTable).where(eq(usersTable.id, req.userId!)).limit(1);
 
   const [booking] = await db.insert(bookingsTable).values({
     roomId,
@@ -86,6 +91,7 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     endTime: end,
     totalCost,
     status: "confirmed",
+    paymentStatus,
   }).returning();
 
   res.status(201).json({
@@ -99,8 +105,87 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     endTime: booking.endTime.toISOString(),
     totalCost: booking.totalCost ? parseFloat(booking.totalCost) : null,
     status: booking.status,
+    paymentStatus: booking.paymentStatus,
     createdAt: booking.createdAt.toISOString(),
   });
+});
+
+router.patch("/:id/mark-paid", authenticate, async (req: AuthRequest, res) => {
+  if (req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden", message: "Admin only" });
+    return;
+  }
+
+  const id = parseInt(req.params.id);
+  const rows = await db.select({
+    booking: bookingsTable,
+    userName: usersTable.name,
+    roomName: roomsTable.name,
+  }).from(bookingsTable)
+    .leftJoin(usersTable, eq(bookingsTable.userId, usersTable.id))
+    .leftJoin(roomsTable, eq(bookingsTable.roomId, roomsTable.id))
+    .where(eq(bookingsTable.id, id))
+    .limit(1);
+
+  if (rows.length === 0) {
+    res.status(404).json({ error: "Not Found", message: "Booking not found" });
+    return;
+  }
+
+  const { booking, roomName } = rows[0];
+
+  await db.update(bookingsTable).set({ paymentStatus: "paid" }).where(eq(bookingsTable.id, id));
+
+  const startFormatted = booking.startTime.toLocaleDateString("da-DK", {
+    weekday: "short", day: "numeric", month: "short",
+  });
+
+  await db.insert(notificationsTable).values({
+    userId: booking.userId,
+    title: "Betaling bekræftet",
+    message: `Din booking af ${roomName ?? "Podcastrum"} (${startFormatted}) er markeret som betalt.`,
+    type: "booking_paid",
+  });
+
+  res.json({ ok: true });
+});
+
+router.get("/podcast-payments", authenticate, async (req: AuthRequest, res) => {
+  if (req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden", message: "Admin only" });
+    return;
+  }
+
+  const results = await db.select({
+    booking: bookingsTable,
+    userName: usersTable.name,
+    roomName: roomsTable.name,
+    roomType: roomsTable.type,
+  }).from(bookingsTable)
+    .leftJoin(usersTable, eq(bookingsTable.userId, usersTable.id))
+    .leftJoin(roomsTable, eq(bookingsTable.roomId, roomsTable.id))
+    .where(
+      and(
+        eq(bookingsTable.status, "confirmed"),
+        eq(roomsTable.type, "podcast"),
+      )
+    )
+    .orderBy(bookingsTable.startTime);
+
+  res.json(results.map(({ booking, userName, roomName }) => ({
+    id: booking.id,
+    roomId: booking.roomId,
+    userId: booking.userId,
+    userName: userName ?? "Unknown",
+    roomName: roomName ?? "Unknown",
+    title: booking.title,
+    startTime: booking.startTime.toISOString(),
+    endTime: booking.endTime.toISOString(),
+    totalCost: booking.totalCost ? parseFloat(booking.totalCost) : null,
+    status: booking.status,
+    paymentStatus: booking.paymentStatus,
+    createdAt: booking.createdAt.toISOString(),
+  })));
 });
 
 router.delete("/:id", authenticate, async (req: AuthRequest, res) => {

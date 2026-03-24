@@ -5,6 +5,7 @@ import { usersTable } from "./users";
 import { roomsTable } from "./rooms";
 
 export const bookingStatusEnum = pgEnum("booking_status", ["confirmed", "cancelled"]);
+export const paymentStatusEnum = pgEnum("payment_status", ["unpaid", "paid", "free"]);
 
 export const bookingsTable = pgTable("bookings", {
   id: serial("id").primaryKey(),
@@ -15,6 +16,7 @@ export const bookingsTable = pgTable("bookings", {
   endTime: timestamp("end_time").notNull(),
   totalCost: numeric("total_cost", { precision: 10, scale: 2 }),
   status: bookingStatusEnum("status").notNull().default("confirmed"),
+  paymentStatus: paymentStatusEnum("payment_status").notNull().default("free"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
