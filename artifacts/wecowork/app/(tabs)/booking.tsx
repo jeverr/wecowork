@@ -297,10 +297,11 @@ function BookingItem({ booking, onCancel, canDelete }: { booking: Booking; onCan
           </Text>
         </View>
         {isPodcast && booking.paymentStatus === "unpaid" && (
-          <View style={{ backgroundColor: "#FEF3C7", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, marginRight: 6 }}>
-            <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#D97706" }}>
-              {booking.totalCost ? `${Math.round(booking.totalCost)} kr.` : "Ubetalt"}
-            </Text>
+          <View style={{ backgroundColor: "#FEF3C7", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, marginRight: 6, alignItems: "center" }}>
+            <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#D97706" }}>Ubetalt</Text>
+            {!!booking.totalCost && (
+              <Text style={{ fontSize: 10, fontFamily: "Inter_500Medium", color: "#D97706" }}>{Math.round(booking.totalCost)} kr.</Text>
+            )}
           </View>
         )}
         {isPodcast && booking.paymentStatus === "paid" && (

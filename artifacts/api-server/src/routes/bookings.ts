@@ -135,14 +135,10 @@ router.patch("/:id/mark-paid", authenticate, async (req: AuthRequest, res) => {
 
   await db.update(bookingsTable).set({ paymentStatus: "paid" }).where(eq(bookingsTable.id, id));
 
-  const startFormatted = booking.startTime.toLocaleDateString("da-DK", {
-    weekday: "short", day: "numeric", month: "short",
-  });
-
   await db.insert(notificationsTable).values({
     userId: booking.userId,
     title: "Betaling bekræftet",
-    message: `Din booking af ${roomName ?? "Podcastrum"} (${startFormatted}) er markeret som betalt.`,
+    message: `Din booking af ${roomName ?? "Podcastrum"} er markeret som betalt.`,
     type: "booking_paid",
   });
 
