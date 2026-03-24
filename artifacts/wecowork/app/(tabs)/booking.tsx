@@ -1113,7 +1113,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   modalTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
-  modalDate: { fontSize: 14, fontFamily: "Inter_400Regular", marginTop: -8, marginBottom: 16 },
+  modalDate: { fontSize: 14, fontFamily: "Inter_400Regular", marginTop: 6, marginBottom: 16 },
   inputGroup: { gap: 6 },
   inputLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
   inputField: {
