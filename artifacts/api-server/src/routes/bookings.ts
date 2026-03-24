@@ -1,4 +1,3 @@
-"use no memo";
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { bookingsTable, roomsTable, usersTable, notificationsTable } from "@workspace/db/schema";
