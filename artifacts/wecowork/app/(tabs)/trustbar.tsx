@@ -159,8 +159,8 @@ export default function TrustbarScreen() {
       queryClient.invalidateQueries({ queryKey: ["weekly-current"] });
       setShowMarkPaidConfirm(false);
       if (Platform.OS !== "web" && currentWeek) {
-        const amount = Math.round(currentWeek.totalAmount);
-        Linking.openURL(`${MOBILEPAY_BOX_URL}?amount=${amount}`).catch(() => {});
+        const amountInOere = Math.round(currentWeek.totalAmount * 100);
+        Linking.openURL(`${MOBILEPAY_BOX_URL}?amount=${amountInOere}`).catch(() => {});
       }
     },
   });
