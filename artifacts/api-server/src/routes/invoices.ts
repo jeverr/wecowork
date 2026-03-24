@@ -16,16 +16,13 @@ function formatWeekLabel(weekStart: string, weekEnd: string): string {
 router.get("/", authenticate, async (req: AuthRequest, res) => {
   const userId = req.userId!;
 
-  // Fetch weekly_payments for user (pending + approved only; rejected excluded)
+  // Fetch weekly_payments for user — only pending (ubetalt); approved/rejected excluded
   const weeklyPayments = await db.select()
     .from(weeklyPaymentsTable)
     .where(
       and(
         eq(weeklyPaymentsTable.userId, userId),
-        or(
-          eq(weeklyPaymentsTable.status, "pending"),
-          eq(weeklyPaymentsTable.status, "approved"),
-        )
+        eq(weeklyPaymentsTable.status, "pending"),
       )
     )
     .orderBy(desc(weeklyPaymentsTable.requestedAt));
@@ -65,7 +62,7 @@ router.get("/", authenticate, async (req: AuthRequest, res) => {
   const trustbarInvoices: InvoiceEntry[] = weeklyPayments.map(p => ({
     id: `wp-${p.id}`,
     type: "trustbar",
-    title: `Trustbar – uge ${formatWeekLabel(p.weekStart, p.weekEnd)}`,
+    title: "Trustbar – Denne uge",
     amount: parseFloat(p.totalAmount),
     status: p.status,
     invoiceNumber: null,
