@@ -646,7 +646,7 @@ export default function BookingScreen() {
 
   const selectedRoom = rooms.find(r => r.id === selectedRoomId) ?? null;
 
-  const dateStr = selectedDate.toISOString().split("T")[0];
+  const dateStr = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`;
   const { data: roomBookings = [], isLoading: bookingsLoading } = useQuery<Booking[]>({
     queryKey: ["bookings", selectedRoomId, dateStr],
     queryFn: () => apiFetch(`/bookings?roomId=${selectedRoomId}&date=${dateStr}`),
