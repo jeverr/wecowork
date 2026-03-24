@@ -156,7 +156,7 @@ export async function generateInvoicePdf(data: InvoiceData): Promise<Uint8Array>
   drawText(page, "BESKRIVELSE", colDesc, top(tableTextY), fontBold, 8, COLOR_WHITE);
   drawText(page, "DATO & TID", colDate, top(tableTextY), fontBold, 8, COLOR_WHITE);
   drawText(page, "VARIGHED", colDur, top(tableTextY), fontBold, 8, COLOR_WHITE);
-  drawText(page, "BELOB", colAmt, top(tableTextY), fontBold, 8, COLOR_WHITE);
+  drawText(page, "BEL\xD8B", colAmt, top(tableTextY), fontBold, 8, COLOR_WHITE);
 
   // ── Table row ────────────────────────────────────────────────────────────
   const rowY = tableHeaderY + tableHeaderH;
@@ -207,7 +207,7 @@ export async function generateInvoicePdf(data: InvoiceData): Promise<Uint8Array>
   drawText(page, "BETALINGSINFORMATION", margin + 20, top(payY + 16), fontBold, 9, COLOR_PRIMARY);
   drawText(
     page,
-    "Betal belobet via bankoverforsel eller MobilePay senest pa forfaldsdatoen.",
+    "Betal bel\xF8bet via bankoverf\xF8rsel senest p\xE5 forfaldsdatoen.",
     margin + 20,
     top(payY + 33),
     fontRegular,
