@@ -79,22 +79,25 @@ router.get("/", authenticate, async (req: AuthRequest, res) => {
     },
   }));
 
-  const bookingInvoices: InvoiceEntry[] = bookingRows.map(({ booking, roomName }) => ({
-    id: `bk-${booking.id}`,
-    type: "booking",
-    title: `${roomName ?? "Lokale"} – ${booking.title}`,
-    amount: booking.totalCost ? parseFloat(booking.totalCost) : 0,
-    status: booking.paymentStatus as "unpaid" | "paid",
-    invoiceNumber: booking.invoiceNumber ?? null,
-    date: booking.startTime.toISOString(),
-    details: {
-      roomName: roomName ?? "Lokale",
-      bookingTitle: booking.title,
-      startTime: booking.startTime.toISOString(),
-      endTime: booking.endTime.toISOString(),
+  const bookingInvoices: InvoiceEntry[] = bookingRows.map(({ booking, roomName }) => {
+    const startDate = booking.startTime.toLocaleDateString("da-DK", { day: "numeric", month: "short", year: "numeric" });
+    return {
+      id: `bk-${booking.id}`,
+      type: "booking" as const,
+      title: `${roomName ?? "Lokale"} – ${startDate}`,
+      amount: booking.totalCost ? parseFloat(booking.totalCost) : 0,
+      status: booking.paymentStatus as "unpaid" | "paid",
       invoiceNumber: booking.invoiceNumber ?? null,
-    },
-  }));
+      date: booking.startTime.toISOString(),
+      details: {
+        roomName: roomName ?? "Lokale",
+        bookingTitle: booking.title,
+        startTime: booking.startTime.toISOString(),
+        endTime: booking.endTime.toISOString(),
+        invoiceNumber: booking.invoiceNumber ?? null,
+      },
+    };
+  });
 
   const all: InvoiceEntry[] = [...trustbarInvoices, ...bookingInvoices].sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
