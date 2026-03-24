@@ -45,8 +45,8 @@ export default function CompaniesScreen() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data: { name: string; industry?: string; description?: string; website?: string }) =>
-      apiFetch(`/companies/${selectedCompany.id}`, {
+    mutationFn: ({ id, ...data }: { id: number; name: string; industry?: string; description?: string; website?: string }) =>
+      apiFetch(`/companies/${id}`, {
         method: "PATCH",
         body: JSON.stringify(data),
       }),
@@ -66,8 +66,9 @@ export default function CompaniesScreen() {
   };
 
   const handleSave = () => {
-    if (!editName.trim()) return;
+    if (!editName.trim() || !selectedCompany) return;
     updateMutation.mutate({
+      id: selectedCompany.id,
       name: editName.trim(),
       industry: editIndustry.trim() || undefined,
       description: editDesc.trim() || undefined,
