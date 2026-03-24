@@ -89,6 +89,29 @@ companiesRouter.patch("/:id", authenticate, async (req: AuthRequest, res) => {
   res.json(mapCompany(updated));
 });
 
+companiesRouter.delete("/:id", authenticate, async (req: AuthRequest, res) => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Bad Request", message: "Ugyldigt ID" });
+    return;
+  }
+
+  const rows = await db.select().from(companiesTable).where(eq(companiesTable.id, id)).limit(1);
+  if (rows.length === 0) {
+    res.status(404).json({ error: "Not Found", message: "Virksomhed ikke fundet" });
+    return;
+  }
+
+  const company = rows[0];
+  if (company.createdByUserId !== req.userId && req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden", message: "Kun ejeren kan slette denne virksomhed" });
+    return;
+  }
+
+  await db.delete(companiesTable).where(eq(companiesTable.id, id));
+  res.status(204).end();
+});
+
 documentsRouter.get("/", authenticate, async (_req, res) => {
   const docs = await db.select().from(documentsTable).orderBy(documentsTable.category);
   res.json(docs.map(d => ({

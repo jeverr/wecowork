@@ -39,6 +39,7 @@ export default function CompaniesScreen() {
   const [editIndustry, setEditIndustry] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const [editWebsite, setEditWebsite] = useState("");
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const { data: companies = [], isLoading, refetch } = useQuery({
     queryKey: ["companies"],
@@ -58,11 +59,23 @@ export default function CompaniesScreen() {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) =>
+      apiFetch(`/companies/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["companies"] });
+      setSelectedCompany(null);
+      setEditing(false);
+      setShowDeleteConfirm(false);
+    },
+  });
+
   const handleEdit = () => {
     setEditName(selectedCompany.name ?? "");
     setEditIndustry(selectedCompany.industry ?? "");
     setEditDesc(selectedCompany.description ?? "");
     setEditWebsite(selectedCompany.website ?? "");
+    setShowDeleteConfirm(false);
     setEditing(true);
   };
 
@@ -254,11 +267,43 @@ export default function CompaniesScreen() {
                       />
                       <WecoButton
                         title="Annuller"
-                        onPress={() => setEditing(false)}
+                        onPress={() => { setEditing(false); setShowDeleteConfirm(false); }}
                         variant="ghost"
                         fullWidth
                         style={{ marginTop: 4 }}
                       />
+
+                      {/* Slet-sektion */}
+                      {!showDeleteConfirm ? (
+                        <Pressable
+                          onPress={() => setShowDeleteConfirm(true)}
+                          style={[styles.deleteRow, { borderColor: "#FCA5A5" }]}
+                        >
+                          <Feather name="trash-2" size={16} color="#EF4444" />
+                          <Text style={styles.deleteRowText}>Slet virksomhed</Text>
+                        </Pressable>
+                      ) : (
+                        <View style={[styles.confirmBox, { backgroundColor: "#FEF2F2", borderColor: "#FCA5A5" }]}>
+                          <Text style={styles.confirmText}>Er du sikker? Dette kan ikke fortrydes.</Text>
+                          <View style={styles.confirmBtns}>
+                            <WecoButton
+                              title="Ja, slet"
+                              onPress={() => selectedCompany && deleteMutation.mutate(selectedCompany.id)}
+                              loading={deleteMutation.isPending}
+                              variant="danger"
+                              size="sm"
+                              style={{ flex: 1 }}
+                            />
+                            <WecoButton
+                              title="Fortryd"
+                              onPress={() => setShowDeleteConfirm(false)}
+                              variant="ghost"
+                              size="sm"
+                              style={{ flex: 1 }}
+                            />
+                          </View>
+                        </View>
+                      )}
                     </ScrollView>
                   ) : (
                     /* ── DETAIL VIEW ── */
@@ -424,4 +469,25 @@ const styles = StyleSheet.create({
     minHeight: 80,
   },
   fieldText: { flex: 1, fontSize: 15, fontFamily: "Inter_400Regular" },
+  deleteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    justifyContent: "center",
+  },
+  deleteRowText: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#EF4444" },
+  confirmBox: {
+    marginTop: 20,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 14,
+    gap: 10,
+  },
+  confirmText: { fontSize: 14, fontFamily: "Inter_500Medium", color: "#B91C1C", textAlign: "center" },
+  confirmBtns: { flexDirection: "row", gap: 8 },
 });
