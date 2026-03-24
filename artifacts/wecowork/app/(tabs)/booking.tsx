@@ -266,14 +266,7 @@ function BookingItem({ booking, onCancel, canDelete }: { booking: Booking; onCan
   const isPodcast = booking.paymentStatus !== "free";
 
   const handleMobilePay = () => {
-    const amount = booking.totalCost ? Math.round(booking.totalCost) : 0;
-    if (Platform.OS === "web") {
-      Linking.openURL("https://mobilepay.dk");
-    } else {
-      Linking.openURL(`mobilepay://send?phone=28181983&amount=${amount}&comment=Podcastrum`).catch(() => {
-        Linking.openURL("https://mobilepay.dk");
-      });
-    }
+    Linking.openURL("https://qr.mobilepay.dk/box/1309e569-7ee3-4f65-8759-a430f4a841f7/pay-in");
   };
 
   return (
