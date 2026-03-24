@@ -292,7 +292,7 @@ export default function ProfileScreen() {
             <View style={[styles.card, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
               {purchases.slice(0, 3).map((p: any) => (
                 <View key={p.id} style={[styles.purchaseRow, { borderBottomColor: theme.borderLight }]}>
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text style={[styles.purchaseItems, { color: theme.text }]}>
                       {p.items.map((i: any) => `${i.productName} x${i.quantity}`).join(", ")}
                     </Text>
@@ -300,7 +300,7 @@ export default function ProfileScreen() {
                       {new Date(p.createdAt).toLocaleDateString("da-DK")}
                     </Text>
                   </View>
-                  <Text style={[styles.purchaseAmount, { color: theme.accent }]}>
+                  <Text style={[styles.purchaseAmount, { color: theme.accent, flexShrink: 0 }]}>
                     {Number(p.totalAmount).toFixed(2)} kr.
                   </Text>
                 </View>
