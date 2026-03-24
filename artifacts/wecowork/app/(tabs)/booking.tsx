@@ -5,6 +5,7 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   Alert,
   Animated,
+  Dimensions,
   FlatList,
   Modal,
   PanResponder,
@@ -565,9 +566,13 @@ export default function BookingScreen() {
   useEffect(() => {
     const days = getDayItems();
     const todayIdx = days.findIndex(d => d.toDateString() === new Date().toDateString());
-    if (todayIdx > 0) {
+    if (todayIdx >= 0) {
+      const screenWidth = Dimensions.get("window").width;
+      const pillWidth = 52;
+      const gap = 8;
+      const centeredX = Math.max(0, todayIdx * (pillWidth + gap) - screenWidth / 2 + pillWidth / 2);
       setTimeout(() => {
-        dateScrollRef.current?.scrollTo({ x: todayIdx * 60, animated: false });
+        dateScrollRef.current?.scrollTo({ x: centeredX, animated: false });
       }, 50);
     }
   }, [selectedMonthOffset]);
