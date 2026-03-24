@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import React, { useState, useMemo } from "react";
 import {
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -251,105 +252,122 @@ export default function RegisterScreen() {
         visible={showPicker}
         transparent
         animationType="slide"
-        onRequestClose={() => { setShowAddCompany(false); setShowPicker(false); }}
+        onRequestClose={() => { Keyboard.dismiss(); setShowAddCompany(false); setShowPicker(false); }}
       >
-        <Pressable style={styles.modalOverlay} onPress={() => { setShowAddCompany(false); setShowPicker(false); }}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
           <Pressable
-            style={[showAddCompany ? styles.addSheet : styles.pickerSheet, { backgroundColor: theme.backgroundCard }]}
-            onPress={e => e.stopPropagation()}
+            style={styles.modalOverlay}
+            onPress={() => { Keyboard.dismiss(); setShowAddCompany(false); setShowPicker(false); }}
           >
-            <View style={styles.sheetHandle} />
+            <Pressable
+              style={[showAddCompany ? styles.addSheet : styles.pickerSheet, { backgroundColor: theme.backgroundCard }]}
+              onPress={e => e.stopPropagation()}
+            >
+              <View style={styles.sheetHandle} />
 
-            {showAddCompany ? (
-              <>
-                <Text style={[styles.sheetTitle, { color: theme.text }]}>Tilføj virksomhed</Text>
-                <Text style={[styles.sheetSub, { color: theme.textSecondary }]}>
-                  Virksomheden vil blive synlig under Virksomheder i appen.
-                </Text>
+              {showAddCompany ? (
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  bounces={false}
+                  contentContainerStyle={styles.addSheetScroll}
+                >
+                  <Text style={[styles.sheetTitle, { color: theme.text }]}>Tilføj virksomhed</Text>
+                  <Text style={[styles.sheetSub, { color: theme.textSecondary }]}>
+                    Virksomheden vil blive synlig under Virksomheder i appen.
+                  </Text>
 
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>Virksomhedsnavn *</Text>
-                  <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                    <Feather name="briefcase" size={18} color={theme.textMuted} style={styles.inputIcon} />
-                    <TextInput
-                      style={[styles.input, { color: theme.text }]}
-                      placeholder="Fx Acme ApS"
-                      placeholderTextColor={theme.textMuted}
-                      value={newCompanyName}
-                      onChangeText={setNewCompanyName}
-                      autoCapitalize="words"
-                      autoCorrect={false}
-                    />
+                  <View style={styles.inputGroup}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>Virksomhedsnavn *</Text>
+                    <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                      <Feather name="briefcase" size={18} color={theme.textMuted} style={styles.inputIcon} />
+                      <TextInput
+                        style={[styles.input, { color: theme.text }]}
+                        placeholder="Fx Acme ApS"
+                        placeholderTextColor={theme.textMuted}
+                        value={newCompanyName}
+                        onChangeText={setNewCompanyName}
+                        autoCapitalize="words"
+                        autoCorrect={false}
+                        returnKeyType="next"
+                      />
+                    </View>
                   </View>
-                </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>Branche (valgfrit)</Text>
-                  <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                    <Feather name="tag" size={18} color={theme.textMuted} style={styles.inputIcon} />
-                    <TextInput
-                      style={[styles.input, { color: theme.text }]}
-                      placeholder="Fx Software, Design, Jura..."
-                      placeholderTextColor={theme.textMuted}
-                      value={newCompanyIndustry}
-                      onChangeText={setNewCompanyIndustry}
-                      autoCapitalize="words"
-                      autoCorrect={false}
-                    />
+                  <View style={styles.inputGroup}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>Branche (valgfrit)</Text>
+                    <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                      <Feather name="tag" size={18} color={theme.textMuted} style={styles.inputIcon} />
+                      <TextInput
+                        style={[styles.input, { color: theme.text }]}
+                        placeholder="Fx Software, Design, Jura..."
+                        placeholderTextColor={theme.textMuted}
+                        value={newCompanyIndustry}
+                        onChangeText={setNewCompanyIndustry}
+                        autoCapitalize="words"
+                        autoCorrect={false}
+                        returnKeyType="next"
+                      />
+                    </View>
                   </View>
-                </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>Beskrivelse (valgfrit)</Text>
-                  <View style={[styles.textAreaContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                    <TextInput
-                      style={[styles.textArea, { color: theme.text }]}
-                      placeholder="Fortæl kort om jeres virksomhed..."
-                      placeholderTextColor={theme.textMuted}
-                      value={newCompanyDesc}
-                      onChangeText={setNewCompanyDesc}
-                      multiline
-                      numberOfLines={3}
-                      textAlignVertical="top"
-                      autoCorrect={false}
-                    />
+                  <View style={styles.inputGroup}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>Beskrivelse (valgfrit)</Text>
+                    <View style={[styles.textAreaContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                      <TextInput
+                        style={[styles.textArea, { color: theme.text }]}
+                        placeholder="Fortæl kort om jeres virksomhed..."
+                        placeholderTextColor={theme.textMuted}
+                        value={newCompanyDesc}
+                        onChangeText={setNewCompanyDesc}
+                        multiline
+                        numberOfLines={3}
+                        textAlignVertical="top"
+                        autoCorrect={false}
+                        returnKeyType="next"
+                      />
+                    </View>
                   </View>
-                </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>Hjemmeside (valgfrit)</Text>
-                  <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                    <Feather name="globe" size={18} color={theme.textMuted} style={styles.inputIcon} />
-                    <TextInput
-                      style={[styles.input, { color: theme.text }]}
-                      placeholder="https://www.eksempel.dk"
-                      placeholderTextColor={theme.textMuted}
-                      value={newCompanyWebsite}
-                      onChangeText={setNewCompanyWebsite}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      keyboardType="url"
-                    />
+                  <View style={styles.inputGroup}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>Hjemmeside (valgfrit)</Text>
+                    <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                      <Feather name="globe" size={18} color={theme.textMuted} style={styles.inputIcon} />
+                      <TextInput
+                        style={[styles.input, { color: theme.text }]}
+                        placeholder="https://www.eksempel.dk"
+                        placeholderTextColor={theme.textMuted}
+                        value={newCompanyWebsite}
+                        onChangeText={setNewCompanyWebsite}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        keyboardType="url"
+                        returnKeyType="done"
+                        onSubmitEditing={() => Keyboard.dismiss()}
+                      />
+                    </View>
                   </View>
-                </View>
 
-                <WecoButton
-                  title="Opret virksomhed"
-                  onPress={handleAddCompany}
-                  loading={createCompanyMutation.isPending}
-                  fullWidth
-                  size="lg"
-                  style={{ marginTop: 8 }}
-                />
-                <WecoButton
-                  title="Tilbage"
-                  onPress={() => setShowAddCompany(false)}
-                  variant="ghost"
-                  fullWidth
-                  style={{ marginTop: 4 }}
-                />
-              </>
-            ) : (
+                  <WecoButton
+                    title="Opret virksomhed"
+                    onPress={handleAddCompany}
+                    loading={createCompanyMutation.isPending}
+                    fullWidth
+                    size="lg"
+                    style={{ marginTop: 8 }}
+                  />
+                  <WecoButton
+                    title="Tilbage"
+                    onPress={() => { Keyboard.dismiss(); setShowAddCompany(false); }}
+                    variant="ghost"
+                    fullWidth
+                    style={{ marginTop: 4 }}
+                  />
+                </ScrollView>
+              ) : (
               <>
                 <Text style={[styles.sheetTitle, { color: theme.text }]}>Vælg virksomhed</Text>
 
@@ -429,8 +447,9 @@ export default function RegisterScreen() {
                 </Pressable>
               </>
             )}
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </KeyboardAvoidingView>
   );
@@ -478,9 +497,13 @@ const styles = StyleSheet.create({
   addSheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 24,
+    paddingHorizontal: 24,
     paddingTop: 12,
+    maxHeight: "90%",
+  },
+  addSheetScroll: {
     gap: 14,
+    paddingBottom: 24,
   },
   sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#D1D5DB", alignSelf: "center", marginBottom: 16 },
   sheetTitle: { fontSize: 20, fontFamily: "Inter_700Bold", marginBottom: 4 },
