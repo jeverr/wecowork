@@ -670,9 +670,9 @@ export default function TrustbarScreen() {
 
       {/* Bill sheet modal */}
       <Modal visible={showBillSheet} transparent animationType="slide" onRequestClose={() => setShowBillSheet(false)}>
-        <TouchableWithoutFeedback onPress={() => setShowBillSheet(false)}>
-          <View style={styles.modalOverlay}>
-          <View style={[styles.billSheet, { backgroundColor: theme.backgroundCard }]} onStartShouldSetResponder={() => true}>
+        <View style={[styles.modalOverlay, { pointerEvents: "box-none" }]}>
+          <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setShowBillSheet(false)} />
+          <View style={[styles.billSheet, { backgroundColor: theme.backgroundCard }]}>
             <View style={styles.cartHandle} />
             <View style={styles.billSheetHeader}>
               <Text style={[styles.editTitle, { color: theme.text }]}>Regninger</Text>
@@ -818,8 +818,7 @@ export default function TrustbarScreen() {
               )}
             </ScrollView>
           </View>
-          </View>
-        </TouchableWithoutFeedback>
+        </View>
       </Modal>
 
       {/* Admin: Edit / Create product modal */}
