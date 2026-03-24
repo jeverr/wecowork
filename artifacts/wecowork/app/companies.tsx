@@ -46,6 +46,12 @@ export default function CompaniesScreen() {
     queryFn: () => apiFetch("/companies"),
   });
 
+  const { data: members = [], isLoading: membersLoading } = useQuery({
+    queryKey: ["company-members", selectedCompany?.id],
+    queryFn: () => apiFetch(`/companies/${selectedCompany!.id}/members`),
+    enabled: !!selectedCompany,
+  });
+
   const updateMutation = useMutation({
     mutationFn: ({ id, ...data }: { id: number; name: string; industry?: string; description?: string; website?: string }) =>
       apiFetch(`/companies/${id}`, {
@@ -360,6 +366,41 @@ export default function CompaniesScreen() {
                           </Pressable>
                         )}
                       </View>
+
+                      {/* Medlemmer */}
+                      <View style={styles.section}>
+                        <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
+                          Medlemmer {members.length > 0 ? `(${members.length})` : ""}
+                        </Text>
+                        {membersLoading ? (
+                          <Text style={[styles.membersEmpty, { color: theme.textMuted }]}>Henter...</Text>
+                        ) : members.length === 0 ? (
+                          <Text style={[styles.membersEmpty, { color: theme.textMuted }]}>Ingen registrerede medlemmer</Text>
+                        ) : (
+                          <View style={styles.membersList}>
+                            {(members as any[]).map((m: any) => (
+                              <View key={m.id} style={[styles.memberCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+                                <View style={[styles.memberAvatar, { backgroundColor: color + "20" }]}>
+                                  <Text style={[styles.memberAvatarText, { color }]}>
+                                    {m.name.split(" ").map((n: string) => n[0]).slice(0, 2).join("").toUpperCase()}
+                                  </Text>
+                                </View>
+                                <View style={{ flex: 1, gap: 3 }}>
+                                  <Text style={[styles.memberName, { color: theme.text }]}>{m.name}</Text>
+                                  <Pressable onPress={() => Linking.openURL(`mailto:${m.email}`)}>
+                                    <Text style={[styles.memberContact, { color: theme.accent }]}>{m.email}</Text>
+                                  </Pressable>
+                                  {m.phone && (
+                                    <Pressable onPress={() => Linking.openURL(`tel:${m.phone}`)}>
+                                      <Text style={[styles.memberContact, { color: theme.textSecondary }]}>{m.phone}</Text>
+                                    </Pressable>
+                                  )}
+                                </View>
+                              </View>
+                            ))}
+                          </View>
+                        )}
+                      </View>
                     </ScrollView>
                   )}
 
@@ -490,4 +531,18 @@ const styles = StyleSheet.create({
   },
   confirmText: { fontSize: 14, fontFamily: "Inter_500Medium", color: "#B91C1C", textAlign: "center" },
   confirmBtns: { flexDirection: "row", gap: 8 },
+  membersEmpty: { fontSize: 14, fontFamily: "Inter_400Regular", fontStyle: "italic" },
+  membersList: { gap: 10 },
+  memberCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  memberAvatar: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
+  memberAvatarText: { fontSize: 15, fontFamily: "Inter_700Bold" },
+  memberName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  memberContact: { fontSize: 13, fontFamily: "Inter_400Regular" },
 });

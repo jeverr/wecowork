@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { companiesTable, documentsTable } from "@workspace/db/schema";
+import { companiesTable, documentsTable, usersTable } from "@workspace/db/schema";
 import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
-import { eq } from "drizzle-orm";
+import { eq, or, like, sql } from "drizzle-orm";
 import { parseToken } from "../lib/auth.js";
 
 export const companiesRouter: IRouter = Router();
@@ -87,6 +87,40 @@ companiesRouter.patch("/:id", authenticate, async (req: AuthRequest, res) => {
 
   const [updated] = await db.update(companiesTable).set(updates).where(eq(companiesTable.id, id)).returning();
   res.json(mapCompany(updated));
+});
+
+companiesRouter.get("/:id/members", authenticate, async (req, res) => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Bad Request", message: "Ugyldigt ID" });
+    return;
+  }
+
+  const rows = await db.select().from(companiesTable).where(eq(companiesTable.id, id)).limit(1);
+  if (rows.length === 0) {
+    res.status(404).json({ error: "Not Found", message: "Virksomhed ikke fundet" });
+    return;
+  }
+
+  const companyName = rows[0].name;
+
+  // Match users where company = name exactly, or company JSON array contains name
+  const members = await db
+    .select({
+      id: usersTable.id,
+      name: usersTable.name,
+      email: usersTable.email,
+      phone: usersTable.phone,
+    })
+    .from(usersTable)
+    .where(
+      or(
+        eq(usersTable.company, companyName),
+        like(usersTable.company, `%"${companyName}"%`),
+      )
+    );
+
+  res.json(members);
 });
 
 companiesRouter.delete("/:id", authenticate, async (req: AuthRequest, res) => {
