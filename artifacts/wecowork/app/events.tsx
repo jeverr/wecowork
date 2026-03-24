@@ -40,6 +40,15 @@ export default function EventsScreen() {
   const [newDesc, setNewDesc] = useState("");
   const [newDate, setNewDate] = useState("");
   const [newLocation, setNewLocation] = useState("");
+  const [dateError, setDateError] = useState("");
+
+  const parseDanishDate = (str: string): Date | null => {
+    const parts = str.trim().split(/[-./]/);
+    if (parts.length !== 3) return null;
+    const [day, month, year] = parts;
+    const d = new Date(`${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`);
+    return isNaN(d.getTime()) ? null : d;
+  };
 
   const { data: events = [], isLoading, refetch } = useQuery({
     queryKey: ["events"],
@@ -52,16 +61,19 @@ export default function EventsScreen() {
   });
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      apiFetch("/events", {
+    mutationFn: () => {
+      const parsed = parseDanishDate(newDate);
+      if (!parsed) throw new Error("Ugyldig dato");
+      return apiFetch("/events", {
         method: "POST",
         body: JSON.stringify({
           title: newTitle.trim(),
           description: newDesc.trim() || undefined,
-          date: new Date(newDate).toISOString(),
+          date: parsed.toISOString(),
           location: newLocation.trim() || undefined,
         }),
-      }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["events"] });
       setShowCreate(false);
@@ -69,6 +81,10 @@ export default function EventsScreen() {
       setNewDesc("");
       setNewDate("");
       setNewLocation("");
+      setDateError("");
+    },
+    onError: (e: any) => {
+      setDateError(e.message ?? "Noget gik galt");
     },
   });
 
@@ -85,10 +101,11 @@ export default function EventsScreen() {
     setNewDesc("");
     setNewDate("");
     setNewLocation("");
+    setDateError("");
     setShowCreate(true);
   };
 
-  const canCreate = newTitle.trim().length > 0 && newDate.trim().length > 0;
+  const canCreate = newTitle.trim().length > 0;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -203,15 +220,18 @@ export default function EventsScreen() {
               </View>
 
               <View style={styles.fieldGroup}>
-                <Text style={[styles.label, { color: theme.textMuted }]}>Dato *  (DD-MM-ÅÅÅÅ)</Text>
+                <Text style={[styles.label, { color: theme.textMuted }]}>Dato  (DD-MM-ÅÅÅÅ)</Text>
                 <TextInput
-                  style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundSecondary }]}
+                  style={[styles.input, { color: theme.text, borderColor: dateError ? "#EF4444" : theme.border, backgroundColor: theme.backgroundSecondary }]}
                   value={newDate}
-                  onChangeText={setNewDate}
+                  onChangeText={(v) => { setNewDate(v); setDateError(""); }}
                   placeholder="fx 15-06-2025"
                   placeholderTextColor={theme.textMuted}
                   keyboardType="numbers-and-punctuation"
                 />
+                {dateError ? (
+                  <Text style={{ color: "#EF4444", fontSize: 12, fontFamily: "Inter_400Regular" }}>{dateError}</Text>
+                ) : null}
               </View>
 
               <View style={styles.fieldGroup}>
