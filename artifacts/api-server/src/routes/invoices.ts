@@ -86,7 +86,7 @@ router.get("/", authenticate, async (req: AuthRequest, res) => {
     amount: booking.totalCost ? parseFloat(booking.totalCost) : 0,
     status: booking.paymentStatus as "unpaid" | "paid",
     invoiceNumber: booking.invoiceNumber ?? null,
-    date: booking.createdAt.toISOString(),
+    date: booking.startTime.toISOString(),
     details: {
       roomName: roomName ?? "Lokale",
       bookingTitle: booking.title,
