@@ -10,6 +10,7 @@ export const companiesTable = pgTable("companies", {
   website: text("website"),
   logoUrl: text("logo_url"),
   memberCount: integer("member_count").default(0),
+  createdByUserId: integer("created_by_user_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

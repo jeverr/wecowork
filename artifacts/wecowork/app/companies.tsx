@@ -11,13 +11,16 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   useColorScheme,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
+import WecoButton from "@/components/ui/WecoButton";
 
 export default function CompaniesScreen() {
   const colorScheme = useColorScheme();
@@ -26,13 +29,51 @@ export default function CompaniesScreen() {
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
   const bottomPad = isWeb ? 34 : insets.bottom;
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const [selectedCompany, setSelectedCompany] = useState<any | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editIndustry, setEditIndustry] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editWebsite, setEditWebsite] = useState("");
 
   const { data: companies = [], isLoading, refetch } = useQuery({
     queryKey: ["companies"],
     queryFn: () => apiFetch("/companies"),
   });
+
+  const updateMutation = useMutation({
+    mutationFn: (data: { name: string; industry?: string; description?: string; website?: string }) =>
+      apiFetch(`/companies/${selectedCompany.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    onSuccess: (updated: any) => {
+      queryClient.invalidateQueries({ queryKey: ["companies"] });
+      setSelectedCompany(updated);
+      setEditing(false);
+    },
+  });
+
+  const handleEdit = () => {
+    setEditName(selectedCompany.name ?? "");
+    setEditIndustry(selectedCompany.industry ?? "");
+    setEditDesc(selectedCompany.description ?? "");
+    setEditWebsite(selectedCompany.website ?? "");
+    setEditing(true);
+  };
+
+  const handleSave = () => {
+    if (!editName.trim()) return;
+    updateMutation.mutate({
+      name: editName.trim(),
+      industry: editIndustry.trim() || undefined,
+      description: editDesc.trim() || undefined,
+      website: editWebsite.trim() || undefined,
+    });
+  };
 
   const industryColors: Record<string, string> = {
     "Design & Marketing": "#8B5CF6",
@@ -44,6 +85,9 @@ export default function CompaniesScreen() {
 
   const getInitials = (name: string) =>
     name.split(" ").map((n: string) => n[0]).slice(0, 2).join("").toUpperCase();
+
+  const canEdit = (company: any) =>
+    user && (user.id === company.createdByUserId || user.role === "admin");
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -72,7 +116,7 @@ export default function CompaniesScreen() {
           const color = industryColors[item.industry] ?? theme.accent;
           return (
             <Pressable
-              onPress={() => setSelectedCompany(item)}
+              onPress={() => { setSelectedCompany(item); setEditing(false); }}
               style={[styles.companyCard, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}
             >
               <View style={[styles.companyLogo, { backgroundColor: color + "20" }]}>
@@ -111,14 +155,14 @@ export default function CompaniesScreen() {
         }}
       />
 
-      {/* Company detail modal */}
+      {/* Company detail / edit modal */}
       <Modal
         visible={!!selectedCompany}
         transparent
         animationType="slide"
-        onRequestClose={() => setSelectedCompany(null)}
+        onRequestClose={() => { setSelectedCompany(null); setEditing(false); }}
       >
-        <Pressable style={styles.modalOverlay} onPress={() => setSelectedCompany(null)}>
+        <Pressable style={styles.modalOverlay} onPress={() => { setSelectedCompany(null); setEditing(false); }}>
           <Pressable style={[styles.modalSheet, { backgroundColor: theme.backgroundCard }]} onPress={e => e.stopPropagation()}>
             {selectedCompany && (() => {
               const color = industryColors[selectedCompany.industry] ?? theme.accent;
@@ -126,58 +170,160 @@ export default function CompaniesScreen() {
               return (
                 <>
                   <View style={styles.handle} />
-                  <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad + 24 }}>
-                    {/* Logo + navn */}
-                    <View style={styles.modalHeader}>
-                      <View style={[styles.modalLogo, { backgroundColor: color + "20" }]}>
-                        <Text style={[styles.modalLogoText, { color }]}>{initials}</Text>
+
+                  {editing ? (
+                    /* ── EDIT VIEW ── */
+                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad + 24 }}>
+                      <Text style={[styles.editTitle, { color: theme.text }]}>Rediger virksomhed</Text>
+
+                      <View style={styles.fieldGroup}>
+                        <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Virksomhedsnavn *</Text>
+                        <View style={[styles.fieldInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+                          <Feather name="briefcase" size={16} color={theme.textMuted} />
+                          <TextInput
+                            style={[styles.fieldText, { color: theme.text }]}
+                            value={editName}
+                            onChangeText={setEditName}
+                            placeholder="Fx Acme ApS"
+                            placeholderTextColor={theme.textMuted}
+                            autoCapitalize="words"
+                            autoCorrect={false}
+                          />
+                        </View>
                       </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.modalName, { color: theme.text }]}>{selectedCompany.name}</Text>
-                        {selectedCompany.industry && (
-                          <View style={[styles.industryTag, { backgroundColor: color + "20", marginTop: 4 }]}>
-                            <Text style={[styles.industryText, { color }]}>{selectedCompany.industry}</Text>
-                          </View>
+
+                      <View style={styles.fieldGroup}>
+                        <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Branche (valgfrit)</Text>
+                        <View style={[styles.fieldInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+                          <Feather name="tag" size={16} color={theme.textMuted} />
+                          <TextInput
+                            style={[styles.fieldText, { color: theme.text }]}
+                            value={editIndustry}
+                            onChangeText={setEditIndustry}
+                            placeholder="Fx Software, Design, Jura..."
+                            placeholderTextColor={theme.textMuted}
+                            autoCapitalize="words"
+                            autoCorrect={false}
+                          />
+                        </View>
+                      </View>
+
+                      <View style={styles.fieldGroup}>
+                        <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Beskrivelse (valgfrit)</Text>
+                        <View style={[styles.fieldTextArea, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+                          <TextInput
+                            style={[styles.fieldText, { color: theme.text }]}
+                            value={editDesc}
+                            onChangeText={setEditDesc}
+                            placeholder="Fortæl kort om jeres virksomhed..."
+                            placeholderTextColor={theme.textMuted}
+                            multiline
+                            numberOfLines={3}
+                            textAlignVertical="top"
+                            autoCorrect={false}
+                          />
+                        </View>
+                      </View>
+
+                      <View style={styles.fieldGroup}>
+                        <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Hjemmeside (valgfrit)</Text>
+                        <View style={[styles.fieldInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+                          <Feather name="globe" size={16} color={theme.textMuted} />
+                          <TextInput
+                            style={[styles.fieldText, { color: theme.text }]}
+                            value={editWebsite}
+                            onChangeText={setEditWebsite}
+                            placeholder="https://www.eksempel.dk"
+                            placeholderTextColor={theme.textMuted}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            keyboardType="url"
+                          />
+                        </View>
+                      </View>
+
+                      <WecoButton
+                        title="Gem ændringer"
+                        onPress={handleSave}
+                        loading={updateMutation.isPending}
+                        fullWidth
+                        size="lg"
+                        style={{ marginTop: 8 }}
+                      />
+                      <WecoButton
+                        title="Annuller"
+                        onPress={() => setEditing(false)}
+                        variant="ghost"
+                        fullWidth
+                        style={{ marginTop: 4 }}
+                      />
+                    </ScrollView>
+                  ) : (
+                    /* ── DETAIL VIEW ── */
+                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad + 24 }}>
+                      {/* Logo + navn + edit knap */}
+                      <View style={styles.modalHeader}>
+                        <View style={[styles.modalLogo, { backgroundColor: color + "20" }]}>
+                          <Text style={[styles.modalLogoText, { color }]}>{initials}</Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.modalName, { color: theme.text }]}>{selectedCompany.name}</Text>
+                          {selectedCompany.industry && (
+                            <View style={[styles.industryTag, { backgroundColor: color + "20", marginTop: 4 }]}>
+                              <Text style={[styles.industryText, { color }]}>{selectedCompany.industry}</Text>
+                            </View>
+                          )}
+                        </View>
+                        {canEdit(selectedCompany) && (
+                          <Pressable
+                            onPress={handleEdit}
+                            style={[styles.editBtn, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+                          >
+                            <Feather name="edit-2" size={16} color={theme.accent} />
+                            <Text style={[styles.editBtnText, { color: theme.accent }]}>Rediger</Text>
+                          </Pressable>
                         )}
                       </View>
-                    </View>
 
-                    {/* Beskrivelse */}
-                    {selectedCompany.description && (
-                      <View style={styles.section}>
-                        <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>Om virksomheden</Text>
-                        <Text style={[styles.sectionText, { color: theme.text }]}>{selectedCompany.description}</Text>
-                      </View>
-                    )}
-
-                    {/* Meta */}
-                    <View style={[styles.metaBox, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
-                      {selectedCompany.memberCount > 0 && (
-                        <View style={styles.metaRow}>
-                          <Feather name="users" size={15} color={theme.textMuted} />
-                          <Text style={[styles.metaRowText, { color: theme.textSecondary }]}>
-                            {selectedCompany.memberCount} {selectedCompany.memberCount === 1 ? "medarbejder" : "medarbejdere"}
-                          </Text>
+                      {/* Beskrivelse */}
+                      {selectedCompany.description && (
+                        <View style={styles.section}>
+                          <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>Om virksomheden</Text>
+                          <Text style={[styles.sectionText, { color: theme.text }]}>{selectedCompany.description}</Text>
                         </View>
                       )}
-                      {selectedCompany.website && (
-                        <Pressable
-                          style={styles.metaRow}
-                          onPress={() => Linking.openURL(selectedCompany.website)}
-                        >
-                          <Feather name="globe" size={15} color={theme.accent} />
-                          <Text style={[styles.metaRowText, { color: theme.accent }]}>{selectedCompany.website}</Text>
-                        </Pressable>
-                      )}
-                    </View>
-                  </ScrollView>
 
-                  <Pressable
-                    onPress={() => setSelectedCompany(null)}
-                    style={[styles.closeBtn, { borderColor: theme.border }]}
-                  >
-                    <Text style={[styles.closeBtnText, { color: theme.textSecondary }]}>Luk</Text>
-                  </Pressable>
+                      {/* Meta */}
+                      <View style={[styles.metaBox, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+                        {selectedCompany.memberCount > 0 && (
+                          <View style={styles.metaRow}>
+                            <Feather name="users" size={15} color={theme.textMuted} />
+                            <Text style={[styles.metaRowText, { color: theme.textSecondary }]}>
+                              {selectedCompany.memberCount} {selectedCompany.memberCount === 1 ? "medarbejder" : "medarbejdere"}
+                            </Text>
+                          </View>
+                        )}
+                        {selectedCompany.website && (
+                          <Pressable
+                            style={styles.metaRow}
+                            onPress={() => Linking.openURL(selectedCompany.website)}
+                          >
+                            <Feather name="globe" size={15} color={theme.accent} />
+                            <Text style={[styles.metaRowText, { color: theme.accent }]}>{selectedCompany.website}</Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    </ScrollView>
+                  )}
+
+                  {!editing && (
+                    <Pressable
+                      onPress={() => { setSelectedCompany(null); setEditing(false); }}
+                      style={[styles.closeBtn, { borderColor: theme.border }]}
+                    >
+                      <Text style={[styles.closeBtnText, { color: theme.textSecondary }]}>Luk</Text>
+                    </Pressable>
+                  )}
                 </>
               );
             })()}
@@ -238,6 +384,17 @@ const styles = StyleSheet.create({
   modalLogo: { width: 64, height: 64, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   modalLogoText: { fontSize: 22, fontFamily: "Inter_700Bold" },
   modalName: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  editBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignSelf: "flex-start",
+  },
+  editBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   section: { marginBottom: 20 },
   sectionLabel: { fontSize: 12, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 },
   sectionText: { fontSize: 15, fontFamily: "Inter_400Regular", lineHeight: 23 },
@@ -246,4 +403,23 @@ const styles = StyleSheet.create({
   metaRowText: { fontSize: 14, fontFamily: "Inter_400Regular", flex: 1 },
   closeBtn: { borderWidth: 1, borderRadius: 14, paddingVertical: 14, alignItems: "center", marginBottom: 8 },
   closeBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  editTitle: { fontSize: 20, fontFamily: "Inter_700Bold", marginBottom: 20 },
+  fieldGroup: { marginBottom: 16 },
+  fieldLabel: { fontSize: 12, fontFamily: "Inter_500Medium", marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.4 },
+  fieldInput: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    height: 48,
+  },
+  fieldTextArea: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+    minHeight: 80,
+  },
+  fieldText: { flex: 1, fontSize: 15, fontFamily: "Inter_400Regular" },
 });

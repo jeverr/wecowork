@@ -1,14 +1,15 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { companiesTable, documentsTable } from "@workspace/db/schema";
-import { authenticate } from "../middlewares/authenticate.js";
+import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
+import { eq } from "drizzle-orm";
+import { parseToken } from "../lib/auth.js";
 
 export const companiesRouter: IRouter = Router();
 export const documentsRouter: IRouter = Router();
 
-companiesRouter.get("/", async (_req, res) => {
-  const companies = await db.select().from(companiesTable).orderBy(companiesTable.name);
-  res.json(companies.map(c => ({
+function mapCompany(c: typeof companiesTable.$inferSelect) {
+  return {
     id: c.id,
     name: c.name,
     description: c.description,
@@ -16,8 +17,14 @@ companiesRouter.get("/", async (_req, res) => {
     website: c.website,
     logoUrl: c.logoUrl,
     memberCount: c.memberCount,
+    createdByUserId: c.createdByUserId,
     createdAt: c.createdAt.toISOString(),
-  })));
+  };
+}
+
+companiesRouter.get("/", async (_req, res) => {
+  const companies = await db.select().from(companiesTable).orderBy(companiesTable.name);
+  res.json(companies.map(mapCompany));
 });
 
 companiesRouter.post("/", async (req, res) => {
@@ -26,23 +33,60 @@ companiesRouter.post("/", async (req, res) => {
     res.status(400).json({ error: "Bad Request", message: "Navn er påkrævet" });
     return;
   }
+
+  let createdByUserId: number | null = null;
+  const authHeader = req.headers.authorization;
+  if (authHeader?.startsWith("Bearer ")) {
+    const token = authHeader.substring(7);
+    const userId = parseToken(token);
+    if (userId) createdByUserId = userId;
+  }
+
   const [company] = await db.insert(companiesTable).values({
     name: name.trim(),
     description: description?.trim() || null,
     industry: industry?.trim() || null,
     website: website?.trim() || null,
     memberCount: 0,
+    createdByUserId,
   }).returning();
-  res.status(201).json({
-    id: company.id,
-    name: company.name,
-    description: company.description,
-    industry: company.industry,
-    website: company.website,
-    logoUrl: company.logoUrl,
-    memberCount: company.memberCount,
-    createdAt: company.createdAt.toISOString(),
-  });
+
+  res.status(201).json(mapCompany(company));
+});
+
+companiesRouter.patch("/:id", authenticate, async (req: AuthRequest, res) => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Bad Request", message: "Ugyldigt ID" });
+    return;
+  }
+
+  const rows = await db.select().from(companiesTable).where(eq(companiesTable.id, id)).limit(1);
+  if (rows.length === 0) {
+    res.status(404).json({ error: "Not Found", message: "Virksomhed ikke fundet" });
+    return;
+  }
+
+  const company = rows[0];
+  if (company.createdByUserId !== req.userId && req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden", message: "Kun ejeren kan redigere denne virksomhed" });
+    return;
+  }
+
+  const { name, description, industry, website } = req.body;
+  if (name !== undefined && !name.trim()) {
+    res.status(400).json({ error: "Bad Request", message: "Navn må ikke være tomt" });
+    return;
+  }
+
+  const updates: Partial<typeof companiesTable.$inferInsert> = {};
+  if (name !== undefined) updates.name = name.trim();
+  if (description !== undefined) updates.description = description.trim() || null;
+  if (industry !== undefined) updates.industry = industry.trim() || null;
+  if (website !== undefined) updates.website = website.trim() || null;
+
+  const [updated] = await db.update(companiesTable).set(updates).where(eq(companiesTable.id, id)).returning();
+  res.json(mapCompany(updated));
 });
 
 documentsRouter.get("/", authenticate, async (_req, res) => {
