@@ -299,7 +299,11 @@ export default function RegningerScreen() {
                   </View>
                   <View style={styles.invoiceRight}>
                     <Text style={[styles.invoiceAmount, { color: theme.text }]}>{fmtAmount(inv.amount)}</Text>
-                    <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+                    <Feather
+                      name={approved ? "check-circle" : "clock"}
+                      size={14}
+                      color={statusColor}
+                    />
                   </View>
                   <Feather name="chevron-right" size={15} color={theme.textMuted} style={{ marginLeft: 4 }} />
                 </Pressable>
@@ -370,7 +374,6 @@ const styles = StyleSheet.create({
   invoiceNum: { fontSize: 12, fontFamily: "Inter_400Regular" },
   invoiceRight: { alignItems: "flex-end", gap: 4 },
   invoiceAmount: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
 
   // Modal
   modalOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.45)" },
