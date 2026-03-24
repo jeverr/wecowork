@@ -872,7 +872,7 @@ export default function BookingScreen() {
           >
             <Pressable onPress={e => e.stopPropagation()}>
             {/* Drag zone: handle + title + date — drag anywhere here to dismiss */}
-            <View {...modalPanResponder.panHandlers} style={{ paddingBottom: 20 }}>
+            <View {...modalPanResponder.panHandlers} style={{ paddingBottom: 8 }}>
               <View style={styles.cartHandle} />
               <Text style={[styles.modalTitle, { color: theme.text }]}>Book {selectedRoom?.name}</Text>
               <Text style={[styles.modalDate, { color: theme.textSecondary }]}>
@@ -1113,7 +1113,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   modalTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
-  modalDate: { fontSize: 14, fontFamily: "Inter_400Regular", marginTop: -8 },
+  modalDate: { fontSize: 14, fontFamily: "Inter_400Regular", marginTop: -8, marginBottom: 16 },
   inputGroup: { gap: 6 },
   inputLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
   inputField: {
