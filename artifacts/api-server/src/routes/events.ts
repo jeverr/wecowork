@@ -58,6 +58,21 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
   });
 });
 
+router.delete("/:id", authenticate, async (req: AuthRequest, res) => {
+  if (req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden", message: "Admin only" });
+    return;
+  }
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Bad Request", message: "Ugyldigt ID" });
+    return;
+  }
+  await db.delete(eventRsvpsTable).where(eq(eventRsvpsTable.eventId, id));
+  await db.delete(eventsTable).where(eq(eventsTable.id, id));
+  res.status(204).end();
+});
+
 router.post("/:id/rsvp", authenticate, async (req: AuthRequest, res) => {
   const eventId = parseInt(req.params.id);
   const existing = await db.select().from(eventRsvpsTable)
