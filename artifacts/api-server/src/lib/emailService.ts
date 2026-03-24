@@ -123,7 +123,7 @@ export async function sendInvoiceEmail(invoiceData: InvoiceData): Promise<void> 
   try {
     const { error } = await client.emails.send({
       from: "Wecowork <onboarding@resend.dev>",
-      to: invoiceData.customerEmail,
+      to: "philip@imediamatch.com", // TEST: send to Resend account owner
       subject: `Faktura ${invoiceData.invoiceNumber} – ${invoiceData.roomName}`,
       html,
       attachments: [
