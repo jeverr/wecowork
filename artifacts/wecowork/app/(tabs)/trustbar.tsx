@@ -5,6 +5,7 @@ import { Image } from "expo-image";
 import React, { useState } from "react";
 import {
   FlatList,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -150,11 +151,18 @@ export default function TrustbarScreen() {
     },
   });
 
+  const MOBILEPAY_RECIPIENT = "6416CN";
+
   const markPaidMutation = useMutation({
     mutationFn: () => apiFetch("/weekly-payments/request", { method: "POST" }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["weekly-current"] });
       setShowMarkPaidConfirm(false);
+      if (Platform.OS !== "web" && currentWeek) {
+        const amount = Math.round(currentWeek.totalAmount);
+        const url = `mobilepay://send?phone=${MOBILEPAY_RECIPIENT}&amount=${amount}&comment=Wecowork%20Trustbar`;
+        Linking.openURL(url).catch(() => {});
+      }
     },
   });
 
@@ -608,6 +616,14 @@ export default function TrustbarScreen() {
             <Text style={[styles.markPaidDesc, { color: theme.textSecondary }]}>
               Du sender de åbne køb til godkendelse. Du kan stadig handle videre — nye køb danner en ny regning.
             </Text>
+            {Platform.OS !== "web" && (
+              <View style={[styles.mobilePayHint, { backgroundColor: "#EBF5FF", borderColor: "#BFDBFE" }]}>
+                <Feather name="smartphone" size={13} color="#3B82F6" />
+                <Text style={[styles.mobilePayHintText, { color: "#1D4ED8" }]}>
+                  MobilePay åbner automatisk til <Text style={{ fontWeight: "700" }}>6416CN</Text>
+                </Text>
+              </View>
+            )}
             {currentWeek && (
               <View style={[styles.markPaidTotal, { backgroundColor: theme.borderLight }]}>
                 <Text style={[styles.markPaidTotalLabel, { color: theme.textSecondary }]}>Samlet beløb denne uge</Text>
@@ -1057,7 +1073,9 @@ const styles = StyleSheet.create({
   confirmBuyBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, backgroundColor: "#1A2744", alignItems: "center" },
   confirmBuyText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" },
   markPaidIcon: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", marginBottom: 12, alignSelf: "center" },
-  markPaidDesc: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20, marginBottom: 16, textAlign: "center" },
+  markPaidDesc: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20, marginBottom: 12, textAlign: "center" },
+  mobilePayHint: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, marginBottom: 14, alignSelf: "center" },
+  mobilePayHintText: { fontSize: 13, fontFamily: "Inter_400Regular" },
   markPaidTotal: { borderRadius: 12, padding: 14, marginBottom: 20 },
   markPaidTotalLabel: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center" },
   markPaidTotalAmount: { fontSize: 24, fontFamily: "Inter_700Bold", textAlign: "center", marginTop: 4 },
