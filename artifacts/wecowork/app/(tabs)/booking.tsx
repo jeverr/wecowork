@@ -872,7 +872,7 @@ export default function BookingScreen() {
           >
             <Pressable onPress={e => e.stopPropagation()}>
             {/* Drag zone: handle + title + date — drag anywhere here to dismiss */}
-            <View {...modalPanResponder.panHandlers} style={{ paddingBottom: 8 }}>
+            <View {...modalPanResponder.panHandlers} style={{ paddingBottom: 20 }}>
               <View style={styles.cartHandle} />
               <Text style={[styles.modalTitle, { color: theme.text }]}>Book {selectedRoom?.name}</Text>
               <Text style={[styles.modalDate, { color: theme.textSecondary }]}>
