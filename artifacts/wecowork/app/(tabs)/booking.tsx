@@ -880,17 +880,6 @@ export default function BookingScreen() {
               </Text>
             </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Titel / formål</Text>
-              <TextInput
-                style={[styles.inputField, { backgroundColor: theme.backgroundSecondary, color: theme.text, borderColor: theme.border }]}
-                value={bookingTitle}
-                onChangeText={setBookingTitle}
-                placeholder="f.eks. Teammøde"
-                placeholderTextColor={theme.textMuted}
-              />
-            </View>
-
             <View style={{ flexDirection: "row", marginBottom: 8 }}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.inputLabel, { color: theme.textSecondary, marginBottom: 6 }]}>Start</Text>
@@ -921,6 +910,17 @@ export default function BookingScreen() {
                   theme={theme}
                 />
               </View>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Titel / formål</Text>
+              <TextInput
+                style={[styles.inputField, { backgroundColor: theme.backgroundSecondary, color: theme.text, borderColor: theme.border }]}
+                value={bookingTitle}
+                onChangeText={setBookingTitle}
+                placeholder="f.eks. Teammøde"
+                placeholderTextColor={theme.textMuted}
+              />
             </View>
 
             {selectedRoom?.hourlyRate && (
