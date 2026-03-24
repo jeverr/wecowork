@@ -90,6 +90,7 @@ export default function RegisterScreen() {
   const [newCompanyName, setNewCompanyName] = useState("");
   const [newCompanyIndustry, setNewCompanyIndustry] = useState("");
   const [newCompanyDesc, setNewCompanyDesc] = useState("");
+  const [newCompanyWebsite, setNewCompanyWebsite] = useState("");
 
   const { register } = useAuth();
   const colorScheme = useColorScheme();
@@ -104,7 +105,7 @@ export default function RegisterScreen() {
   });
 
   const createCompanyMutation = useMutation({
-    mutationFn: (data: { name: string; industry?: string; description?: string }) =>
+    mutationFn: (data: { name: string; industry?: string; description?: string; website?: string }) =>
       publicFetch("/companies", { method: "POST", body: JSON.stringify(data) }),
     onSuccess: (company: Company) => {
       queryClient.invalidateQueries({ queryKey: ["companies-public"] });
@@ -115,6 +116,7 @@ export default function RegisterScreen() {
       setNewCompanyName("");
       setNewCompanyIndustry("");
       setNewCompanyDesc("");
+      setNewCompanyWebsite("");
     },
   });
 
@@ -152,6 +154,7 @@ export default function RegisterScreen() {
       name: newCompanyName.trim(),
       industry: newCompanyIndustry.trim() || undefined,
       description: newCompanyDesc.trim() || undefined,
+      website: newCompanyWebsite.trim() || undefined,
     });
   };
 
@@ -388,6 +391,23 @@ export default function RegisterScreen() {
                   numberOfLines={3}
                   textAlignVertical="top"
                   autoCorrect={false}
+                />
+              </View>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Hjemmeside (valgfrit)</Text>
+              <View style={[styles.inputContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <Feather name="globe" size={18} color={theme.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, { color: theme.text }]}
+                  placeholder="https://www.eksempel.dk"
+                  placeholderTextColor={theme.textMuted}
+                  value={newCompanyWebsite}
+                  onChangeText={setNewCompanyWebsite}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
                 />
               </View>
             </View>

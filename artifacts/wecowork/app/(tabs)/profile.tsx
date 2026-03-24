@@ -65,6 +65,7 @@ export default function ProfileScreen() {
   const [newCompanyName, setNewCompanyName] = useState("");
   const [newCompanyIndustry, setNewCompanyIndustry] = useState("");
   const [newCompanyDesc, setNewCompanyDesc] = useState("");
+  const [newCompanyWebsite, setNewCompanyWebsite] = useState("");
 
   const queryClient = useQueryClient();
 
@@ -79,7 +80,7 @@ export default function ProfileScreen() {
   );
 
   const createCompanyMutation = useMutation({
-    mutationFn: (data: { name: string; industry?: string; description?: string }) =>
+    mutationFn: (data: { name: string; industry?: string; description?: string; website?: string }) =>
       fetch(`${API_BASE}/companies`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -93,6 +94,7 @@ export default function ProfileScreen() {
       setNewCompanyName("");
       setNewCompanyIndustry("");
       setNewCompanyDesc("");
+      setNewCompanyWebsite("");
     },
   });
 
@@ -132,6 +134,7 @@ export default function ProfileScreen() {
       name: newCompanyName.trim(),
       industry: newCompanyIndustry.trim() || undefined,
       description: newCompanyDesc.trim() || undefined,
+      website: newCompanyWebsite.trim() || undefined,
     });
   };
 
@@ -577,6 +580,23 @@ export default function ProfileScreen() {
                   numberOfLines={3}
                   textAlignVertical="top"
                   autoCorrect={false}
+                />
+              </View>
+            </View>
+
+            <View style={styles.addCompanyField}>
+              <Text style={[styles.addCompanyLabel, { color: theme.textMuted }]}>Hjemmeside (valgfrit)</Text>
+              <View style={[styles.addCompanyInput, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <Feather name="globe" size={16} color={theme.textMuted} />
+                <TextInput
+                  style={[styles.addCompanyTextInput, { color: theme.text }]}
+                  placeholder="https://www.eksempel.dk"
+                  placeholderTextColor={theme.textMuted}
+                  value={newCompanyWebsite}
+                  onChangeText={setNewCompanyWebsite}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
                 />
               </View>
             </View>
