@@ -1,4 +1,7 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
+import { db } from "@workspace/db";
+import { invoiceSequencesTable } from "@workspace/db/schema";
+import { eq, sql } from "drizzle-orm";
 
 export interface InvoiceData {
   invoiceNumber: string;
@@ -231,8 +234,26 @@ export async function generateInvoicePdf(data: InvoiceData): Promise<Uint8Array>
   return pdfDoc.save();
 }
 
-export function generateInvoiceNumber(bookingId: number): string {
+/**
+ * Atomically increments the per-year invoice sequence and returns the next
+ * invoice number in the format WCW-YYYY-XXXX.
+ *
+ * Uses INSERT … ON CONFLICT DO UPDATE SET last_seq = last_seq + 1 so each
+ * calendar year has its own monotonically increasing counter independent of
+ * booking IDs (WCW-2026-0001, WCW-2026-0002, …).
+ */
+export async function getNextInvoiceNumber(): Promise<string> {
   const year = new Date().getFullYear();
-  const seq = String(bookingId).padStart(4, "0");
+
+  const [row] = await db
+    .insert(invoiceSequencesTable)
+    .values({ year, lastSeq: 1 })
+    .onConflictDoUpdate({
+      target: invoiceSequencesTable.year,
+      set: { lastSeq: sql`${invoiceSequencesTable.lastSeq} + 1` },
+    })
+    .returning();
+
+  const seq = String(row.lastSeq).padStart(4, "0");
   return `WCW-${year}-${seq}`;
 }

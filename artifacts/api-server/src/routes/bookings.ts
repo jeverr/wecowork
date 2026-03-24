@@ -4,7 +4,7 @@ import { bookingsTable, roomsTable, usersTable, notificationsTable } from "@work
 import { eq, and, lt, gt, lte, gte } from "drizzle-orm";
 import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
 import { sendInvoiceEmail } from "../lib/emailService.js";
-import { generateInvoiceNumber } from "../lib/invoiceService.js";
+import { getNextInvoiceNumber } from "../lib/invoiceService.js";
 
 const router: IRouter = Router();
 
@@ -96,8 +96,11 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     paymentStatus,
   }).returning();
 
-  const invoiceNumber = generateInvoiceNumber(booking.id);
-  await db.update(bookingsTable).set({ invoiceNumber }).where(eq(bookingsTable.id, booking.id));
+  let invoiceNumber: string | null = null;
+  if (isPodcast) {
+    invoiceNumber = await getNextInvoiceNumber();
+    await db.update(bookingsTable).set({ invoiceNumber }).where(eq(bookingsTable.id, booking.id));
+  }
 
   res.status(201).json({
     id: booking.id,
@@ -115,7 +118,7 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     createdAt: booking.createdAt.toISOString(),
   });
 
-  if (isPodcast && users[0] && totalCost) {
+  if (isPodcast && users[0] && totalCost && invoiceNumber) {
     const invoiceDate = new Date();
     const dueDate = new Date(invoiceDate);
     dueDate.setDate(dueDate.getDate() + 8);
