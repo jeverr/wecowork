@@ -15,6 +15,7 @@ import {
   Switch,
   Text,
   TextInput,
+  TouchableWithoutFeedback,
   useColorScheme,
   View,
 } from "react-native";
@@ -669,8 +670,9 @@ export default function TrustbarScreen() {
 
       {/* Bill sheet modal */}
       <Modal visible={showBillSheet} transparent animationType="slide" onRequestClose={() => setShowBillSheet(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setShowBillSheet(false)}>
-          <View style={[styles.billSheet, { backgroundColor: theme.backgroundCard }]}>
+        <TouchableWithoutFeedback onPress={() => setShowBillSheet(false)}>
+          <View style={styles.modalOverlay}>
+          <View style={[styles.billSheet, { backgroundColor: theme.backgroundCard }]} onStartShouldSetResponder={() => true}>
             <View style={styles.cartHandle} />
             <View style={styles.billSheetHeader}>
               <Text style={[styles.editTitle, { color: theme.text }]}>Regninger</Text>
@@ -816,7 +818,8 @@ export default function TrustbarScreen() {
               )}
             </ScrollView>
           </View>
-        </Pressable>
+          </View>
+        </TouchableWithoutFeedback>
       </Modal>
 
       {/* Admin: Edit / Create product modal */}
