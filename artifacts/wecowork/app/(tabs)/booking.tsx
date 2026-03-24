@@ -544,6 +544,7 @@ export default function BookingScreen() {
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedMonthOffset, setSelectedMonthOffset] = useState(0);
+  const dateScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [showBookModal, setShowBookModal] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [bookingTitle, setBookingTitle] = useState("");
@@ -560,6 +561,16 @@ export default function BookingScreen() {
       Animated.spring(sheetTranslateY, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
     }
   }, [showBookModal]);
+
+  useEffect(() => {
+    const days = getDayItems();
+    const todayIdx = days.findIndex(d => d.toDateString() === new Date().toDateString());
+    if (todayIdx > 0) {
+      setTimeout(() => {
+        dateScrollRef.current?.scrollTo({ x: todayIdx * 60, animated: false });
+      }, 50);
+    }
+  }, [selectedMonthOffset]);
 
   const closeBookModal = () => {
     Animated.timing(sheetTranslateY, { toValue: 600, duration: 220, useNativeDriver: true }).start(() => {
@@ -724,7 +735,7 @@ export default function BookingScreen() {
 
 
         {/* Date picker */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.datePicker} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+        <ScrollView ref={dateScrollRef} horizontal showsHorizontalScrollIndicator={false} style={styles.datePicker} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
           {getDayItems().map(day => {
             const isSelected = day.toDateString() === selectedDate.toDateString();
             const isToday = day.toDateString() === new Date().toDateString();
