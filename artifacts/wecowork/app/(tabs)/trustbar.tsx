@@ -674,7 +674,7 @@ export default function TrustbarScreen() {
           <View style={[styles.billSheet, { backgroundColor: theme.backgroundCard }]}>
             <View style={styles.cartHandle} />
             <View style={styles.billSheetHeader}>
-              <Text style={[styles.editTitle, { color: theme.text }]}>Regninger</Text>
+              <Text style={[styles.editTitle, { color: theme.text }]}>Denne uges regning</Text>
               <Pressable onPress={() => setShowBillSheet(false)} style={[styles.billSheetClose, { backgroundColor: theme.borderLight }]}>
                 <Feather name="x" size={16} color={theme.textMuted} />
               </Pressable>
