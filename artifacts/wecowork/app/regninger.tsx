@@ -286,7 +286,7 @@ export default function RegningerScreen() {
               >
                 <Feather name="clock" size={14} color={statusFilter === "afventer" ? "#D97706" : theme.textMuted} />
                 <Text style={[s.filterBtnText, { color: statusFilter === "afventer" ? "#D97706" : theme.textMuted }]}>
-                  Afventer
+                  Ubetalt
                 </Text>
                 {afventerCount > 0 && (
                   <View style={[s.filterBadge, { backgroundColor: statusFilter === "afventer" ? "#D9770630" : theme.borderLight }]}>
@@ -324,7 +324,7 @@ export default function RegningerScreen() {
               <View style={s.emptyWrap}>
                 <Feather name={statusFilter === "afventer" ? "clock" : "check-circle"} size={36} color={theme.textMuted} />
                 <Text style={[s.emptyText, { color: theme.textMuted }]}>
-                  {statusFilter === "afventer" ? "Ingen afventende regninger" : "Ingen betalte regninger"}
+                  {statusFilter === "afventer" ? "Ingen ubetalte regninger" : "Ingen betalte regninger"}
                 </Text>
               </View>
             ) : (
