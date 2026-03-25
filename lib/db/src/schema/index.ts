@@ -9,3 +9,4 @@ export * from "./companies";
 export * from "./weekly-payments";
 export * from "./notifications";
 export * from "./invoice-sequences";
+export * from "./walkin-sessions";

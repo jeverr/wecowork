@@ -12,6 +12,7 @@ import { companiesRouter, documentsRouter } from "./companies.js";
 import weeklyPaymentsRouter from "./weekly-payments.js";
 import notificationsRouter from "./notifications.js";
 import invoicesRouter from "./invoices.js";
+import walkinRouter from "./walkin.js";
 
 const router: IRouter = Router();
 
@@ -29,5 +30,6 @@ router.use("/companies", companiesRouter);
 router.use("/documents", documentsRouter);
 router.use("/notifications", notificationsRouter);
 router.use("/invoices", invoicesRouter);
+router.use("/walkin", walkinRouter);
 
 export default router;

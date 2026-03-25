@@ -1,7 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import QRCode from "react-native-qrcode-svg";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Alert,
@@ -54,6 +55,17 @@ interface Booking {
   createdAt: string;
 }
 
+interface WalkinSession {
+  id: number;
+  roomId: number;
+  userId: number;
+  userName: string;
+  roomName: string;
+  roomType: string;
+  startedAt: string;
+  endedAt: string | null;
+}
+
 const SLOTS = Array.from({ length: 27 }, (_, i) => 7 + i * 0.5); // 07:00–20:00 i halvtimes-trin
 
 function formatSlot(slot: number): string {
@@ -91,6 +103,7 @@ type ThemeType = (typeof Colors)["light"];
 
 function BookingTimeline({
   bookings,
+  walkinSessions,
   theme,
   onTapTime,
   isToday,
@@ -102,6 +115,7 @@ function BookingTimeline({
   onDeleteBooking,
 }: {
   bookings: Booking[];
+  walkinSessions?: WalkinSession[];
   theme: ThemeType;
   onTapTime?: (hour: number) => void;
   isToday: boolean;
@@ -233,6 +247,42 @@ function BookingTimeline({
                   <Feather name="trash-2" size={11} color={blockAccent} style={{ opacity: 0.7, marginTop: 1 }} />
                 )}
               </Pressable>
+            );
+          })}
+
+          {/* Walkin session blocks */}
+          {(walkinSessions ?? []).map(ws => {
+            const startD = new Date(ws.startedAt);
+            const startH = startD.getHours() + startD.getMinutes() / 60;
+            const endH = Math.min(ws.endedAt ? new Date(ws.endedAt).getHours() + new Date(ws.endedAt).getMinutes() / 60 : (now.getHours() + now.getMinutes() / 60), TIMELINE_END);
+            const top = (startH - TIMELINE_START) * HOUR_HEIGHT;
+            const blockHeight = Math.max((endH - startH) * HOUR_HEIGHT - 4, 24);
+            return (
+              <View
+                key={`walkin-${ws.id}`}
+                style={{
+                  position: "absolute",
+                  top: top + 2,
+                  left: 4,
+                  right: 8,
+                  height: blockHeight,
+                  backgroundColor: "#ECFDF5",
+                  borderLeftWidth: 3,
+                  borderLeftColor: "#10B981",
+                  borderRadius: 6,
+                  padding: 5,
+                  overflow: "hidden",
+                }}
+              >
+                <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: "#10B981" }} numberOfLines={1}>
+                  Drop-in · {ws.userName}
+                </Text>
+                {blockHeight > 32 && (
+                  <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: "#059669" }} numberOfLines={1}>
+                    {`${startD.getHours().toString().padStart(2, "0")}:${startD.getMinutes().toString().padStart(2, "0")} – nu`}
+                  </Text>
+                )}
+              </View>
             );
           })}
 
@@ -578,7 +628,7 @@ export default function BookingScreen() {
   const [bookingTitle, setBookingTitle] = useState("");
   const [startHour, setStartHour] = useState(9);
   const [endHour, setEndHour] = useState(9.5);
-  const [activeTab, setActiveTab] = useState<"rooms" | "mybookings" | "adminpodcast">("rooms");
+  const [activeTab, setActiveTab] = useState<"rooms" | "mybookings" | "adminpodcast" | "adminqr">("rooms");
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
   const [markPaidTarget, setMarkPaidTarget] = useState<Booking | null>(null);
   const [showUnpaidOnly, setShowUnpaidOnly] = useState(false);
@@ -680,6 +730,19 @@ export default function BookingScreen() {
     enabled: isAdmin,
   });
 
+  const { data: walkinSessions = [], refetch: refetchWalkin } = useQuery<WalkinSession[]>({
+    queryKey: ["walkin"],
+    queryFn: () => apiFetch("/walkin"),
+    refetchInterval: 30000,
+  });
+
+  const activeWalkinForRoom = walkinSessions.filter(
+    ws => ws.roomId === selectedRoomId && ws.endedAt === null
+  );
+
+  const isRoomWalkinActive = (roomId: number) =>
+    walkinSessions.some(ws => ws.roomId === roomId && ws.endedAt === null);
+
   const markPaidMutation = useMutation({
     mutationFn: (id: number) => apiFetch(`/bookings/${id}/mark-paid`, { method: "PATCH" }),
     onSuccess: () => {
@@ -764,23 +827,56 @@ export default function BookingScreen() {
       <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: theme.backgroundCard, borderBottomColor: theme.border }]}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
           <Text style={[styles.headerTitle, { color: theme.text }]}>Booking</Text>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {isAdmin && (
+          <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+            {Platform.OS !== "web" && (
               <Pressable
-                onPress={() => { Haptics.selectionAsync(); setActiveTab(activeTab === "adminpodcast" ? "rooms" : "adminpodcast"); }}
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push("/scanner"); }}
                 style={{
-                  paddingHorizontal: 12,
-                  paddingVertical: 5,
-                  borderRadius: 20,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
                   borderWidth: 1,
-                  borderColor: activeTab === "adminpodcast" ? "#7C3AED" : theme.border,
-                  backgroundColor: activeTab === "adminpodcast" ? "#7C3AED" : "transparent",
+                  borderColor: theme.border,
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
-                <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: activeTab === "adminpodcast" ? "#FFFFFF" : theme.textMuted }}>
-                  Podcast
-                </Text>
+                <Feather name="camera" size={17} color={theme.textMuted} />
               </Pressable>
+            )}
+            {isAdmin && (
+              <>
+                <Pressable
+                  onPress={() => { Haptics.selectionAsync(); setActiveTab(activeTab === "adminqr" ? "rooms" : "adminqr"); }}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 5,
+                    borderRadius: 20,
+                    borderWidth: 1,
+                    borderColor: activeTab === "adminqr" ? "#1A2744" : theme.border,
+                    backgroundColor: activeTab === "adminqr" ? "#1A2744" : "transparent",
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: activeTab === "adminqr" ? "#FFFFFF" : theme.textMuted }}>
+                    QR
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => { Haptics.selectionAsync(); setActiveTab(activeTab === "adminpodcast" ? "rooms" : "adminpodcast"); }}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 5,
+                    borderRadius: 20,
+                    borderWidth: 1,
+                    borderColor: activeTab === "adminpodcast" ? "#7C3AED" : theme.border,
+                    backgroundColor: activeTab === "adminpodcast" ? "#7C3AED" : "transparent",
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: activeTab === "adminpodcast" ? "#FFFFFF" : theme.textMuted }}>
+                    Podcast
+                  </Text>
+                </Pressable>
+              </>
             )}
             {!isAdmin && (
               <Pressable
@@ -861,6 +957,7 @@ export default function BookingScreen() {
           <View style={[styles.chipRow, { borderBottomColor: theme.border }]}>
             {rooms.map(room => {
               const isActive = selectedRoomId === room.id;
+              const walkinActive = isRoomWalkinActive(room.id);
               return (
                 <Pressable
                   key={room.id}
@@ -878,6 +975,12 @@ export default function BookingScreen() {
                   <Text style={[styles.roomChipText, { color: isActive ? "#FFFFFF" : theme.text }]}>
                     {room.name}
                   </Text>
+                  {walkinActive && (
+                    <View style={{
+                      width: 7, height: 7, borderRadius: 3.5,
+                      backgroundColor: isActive ? "#86EFAC" : "#10B981",
+                    }} />
+                  )}
                 </Pressable>
               );
             })}
@@ -886,6 +989,7 @@ export default function BookingScreen() {
           {/* Booking timeline */}
           <BookingTimeline
             bookings={sortedBookings}
+            walkinSessions={selectedDate.toDateString() === new Date().toDateString() ? activeWalkinForRoom : []}
             theme={theme}
             onTapTime={(hour) => {
               const clampedEnd = Math.min(hour + 1, TIMELINE_END);
@@ -896,7 +1000,7 @@ export default function BookingScreen() {
             }}
             isToday={selectedDate.toDateString() === new Date().toDateString()}
             tabBarHeight={tabBarHeight}
-            onRefresh={() => queryClient.invalidateQueries({ queryKey: ["bookings", selectedRoomId, dateStr] })}
+            onRefresh={() => { queryClient.invalidateQueries({ queryKey: ["bookings", selectedRoomId, dateStr] }); refetchWalkin(); }}
             refreshing={bookingsLoading}
             currentUserId={user?.id}
             currentUserRole={user?.role}
@@ -941,6 +1045,47 @@ export default function BookingScreen() {
             />
           )}
         />
+      )}
+
+      {activeTab === "adminqr" && (
+        <ScrollView
+          contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 100, gap: 20 }}
+          showsVerticalScrollIndicator={false}
+        >
+          <Text style={{ fontSize: 22, fontFamily: "Inter_700Bold", color: theme.text, marginBottom: 4 }}>
+            Drop-in QR Koder
+          </Text>
+          <Text style={{ fontSize: 14, fontFamily: "Inter_400Regular", color: theme.textMuted, marginBottom: 8 }}>
+            Print disse koder og hæng dem op i hvert mødelokale.
+          </Text>
+          {rooms.filter(r => r.type === "meeting").map(room => (
+            <View
+              key={room.id}
+              style={{
+                backgroundColor: theme.backgroundCard,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: theme.border,
+                padding: 20,
+                alignItems: "center",
+                gap: 12,
+              }}
+            >
+              <Text style={{ fontSize: 16, fontFamily: "Inter_700Bold", color: theme.text }}>{room.name}</Text>
+              <View style={{ backgroundColor: "#FFFFFF", padding: 14, borderRadius: 12 }}>
+                <QRCode
+                  value={`wecowork://walkin?roomId=${room.id}`}
+                  size={160}
+                  color="#1A2744"
+                  backgroundColor="#FFFFFF"
+                />
+              </View>
+              <Text style={{ fontSize: 11, fontFamily: "Inter_400Regular", color: theme.textMuted, textAlign: "center" }}>
+                {`wecowork://walkin?roomId=${room.id}`}
+              </Text>
+            </View>
+          ))}
+        </ScrollView>
       )}
 
       {activeTab === "adminpodcast" && (
