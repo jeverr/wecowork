@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
   Modal,
@@ -149,7 +149,11 @@ export default function RegningerScreen() {
   const topPad = isWeb ? 67 : insets.top;
   const bottomPad = isWeb ? 34 : insets.bottom;
 
-  const [category, setCategory] = useState<Category | null>(null);
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const initialCategory: Category | null =
+    tab === "trustbar" ? "trustbar" : tab === "podcast" ? "podcast" : null;
+
+  const [category, setCategory] = useState<Category | null>(initialCategory);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("afventer");
   const [selected, setSelected] = useState<Invoice | null>(null);
 
@@ -183,7 +187,7 @@ export default function RegningerScreen() {
   }
 
   function goBack() {
-    if (category) {
+    if (category && initialCategory === null) {
       setCategory(null);
     } else {
       router.back();
