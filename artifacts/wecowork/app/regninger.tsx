@@ -57,6 +57,93 @@ type SnapshotEntry = {
   amount?: number;
 };
 
+function InvoiceRow({
+  inv,
+  isLast,
+  onPress,
+  theme,
+}: {
+  inv: Invoice;
+  isLast: boolean;
+  onPress: () => void;
+  theme: any;
+}) {
+  const isBooking = inv.type === "booking";
+  const approved = isApproved(inv.status);
+  const statusColor = isUnpaid(inv.status) ? "#F59E0B" : approved ? "#10B981" : "#EF4444";
+  const iconColor = isBooking ? "#4A90D9" : "#1A2744";
+  const iconBg = isBooking ? "#EBF4FF" : "#EEF2FF";
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.invoiceRow,
+        { borderBottomColor: theme.borderLight },
+        isLast && { borderBottomWidth: 0 },
+        pressed && { opacity: 0.7 },
+      ]}
+    >
+      <View style={[styles.invoiceIcon, { backgroundColor: iconBg }]}>
+        <Feather name={isBooking ? "mic" : "shopping-bag"} size={18} color={iconColor} />
+      </View>
+      <View style={styles.invoiceInfo}>
+        <Text style={[styles.invoiceTitle, { color: theme.text }]} numberOfLines={1}>
+          {inv.title}
+        </Text>
+        <View style={styles.invoiceMeta}>
+          <Text style={[styles.invoiceDate, { color: theme.textMuted }]}>{fmtDate(inv.date)}</Text>
+          {inv.invoiceNumber && (
+            <Text style={[styles.invoiceNum, { color: theme.textMuted }]}> · {inv.invoiceNumber}</Text>
+          )}
+        </View>
+      </View>
+      <View style={styles.invoiceRight}>
+        <Text style={[styles.invoiceAmount, { color: theme.text }]}>{fmtAmount(inv.amount)}</Text>
+        <Feather name={approved ? "check-circle" : "clock"} size={14} color={statusColor} />
+      </View>
+      <Feather name="chevron-right" size={15} color={theme.textMuted} style={{ marginLeft: 4 }} />
+    </Pressable>
+  );
+}
+
+function InvoiceSection({
+  label,
+  color,
+  items,
+  onSelect,
+  theme,
+}: {
+  label: string;
+  color: string;
+  items: Invoice[];
+  onSelect: (inv: Invoice) => void;
+  theme: any;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <View style={{ marginBottom: 16 }}>
+      <View style={styles.sectionHeader}>
+        <View style={[styles.sectionDot, { backgroundColor: color }]} />
+        <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>{label}</Text>
+        <View style={[styles.sectionCount, { backgroundColor: color + "20" }]}>
+          <Text style={[styles.sectionCountText, { color }]}>{items.length}</Text>
+        </View>
+      </View>
+      <View style={[styles.list, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+        {items.map((inv, i) => (
+          <InvoiceRow
+            key={inv.id}
+            inv={inv}
+            isLast={i === items.length - 1}
+            onPress={() => onSelect(inv)}
+            theme={theme}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function InvoiceDetailModal({ invoice, onClose, theme }: { invoice: Invoice; onClose: () => void; theme: any }) {
   const isBooking = invoice.type === "booking";
   const { details } = invoice;
@@ -186,6 +273,8 @@ export default function RegningerScreen() {
   const trustbarInvoices = invoices.filter(i => i.type === "trustbar");
   const podcastInvoices = invoices.filter(i => i.type === "booking");
   const displayed = activeTab === "trustbar" ? trustbarInvoices : podcastInvoices;
+  const displayedUnpaid = displayed.filter(i => isUnpaid(i.status));
+  const displayedPaid = displayed.filter(i => isApproved(i.status));
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -268,52 +357,22 @@ export default function RegningerScreen() {
             </Text>
           </View>
         ) : (
-          <View style={[styles.list, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
-            {displayed.map((inv, i) => {
-              const isBooking = inv.type === "booking";
-              const unpaid = isUnpaid(inv.status);
-              const approved = isApproved(inv.status);
-              const statusColor = unpaid ? "#F59E0B" : approved ? "#10B981" : "#EF4444";
-              const iconColor = isBooking ? "#EF4444" : "#4A90D9";
-              const iconBg = isBooking ? "#EF444415" : "#4A90D915";
-              return (
-                <Pressable
-                  key={inv.id}
-                  onPress={() => setSelectedInvoice(inv)}
-                  style={({ pressed }) => [
-                    styles.invoiceRow,
-                    { borderBottomColor: theme.borderLight },
-                    i === displayed.length - 1 && { borderBottomWidth: 0 },
-                    pressed && { opacity: 0.7 },
-                  ]}
-                >
-                  <View style={[styles.invoiceIcon, { backgroundColor: iconBg }]}>
-                    <Feather name={isBooking ? "mic" : "shopping-bag"} size={18} color={iconColor} />
-                  </View>
-                  <View style={styles.invoiceInfo}>
-                    <Text style={[styles.invoiceTitle, { color: theme.text }]} numberOfLines={1}>
-                      {inv.title}
-                    </Text>
-                    <View style={styles.invoiceMeta}>
-                      <Text style={[styles.invoiceDate, { color: theme.textMuted }]}>{fmtDate(inv.date)}</Text>
-                      {inv.invoiceNumber && (
-                        <Text style={[styles.invoiceNum, { color: theme.textMuted }]}> · {inv.invoiceNumber}</Text>
-                      )}
-                    </View>
-                  </View>
-                  <View style={styles.invoiceRight}>
-                    <Text style={[styles.invoiceAmount, { color: theme.text }]}>{fmtAmount(inv.amount)}</Text>
-                    <Feather
-                      name={approved ? "check-circle" : "clock"}
-                      size={14}
-                      color={statusColor}
-                    />
-                  </View>
-                  <Feather name="chevron-right" size={15} color={theme.textMuted} style={{ marginLeft: 4 }} />
-                </Pressable>
-              );
-            })}
-          </View>
+          <>
+            <InvoiceSection
+              label="Afventer"
+              color="#F59E0B"
+              items={displayedUnpaid}
+              onSelect={setSelectedInvoice}
+              theme={theme}
+            />
+            <InvoiceSection
+              label="Betalt"
+              color="#10B981"
+              items={displayedPaid}
+              onSelect={setSelectedInvoice}
+              theme={theme}
+            />
+          </>
         )}
       </ScrollView>
 
@@ -360,6 +419,12 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center", marginBottom: 16 },
   emptyTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold", marginBottom: 8 },
   emptySub: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20, paddingHorizontal: 20 },
+
+  sectionHeader: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
+  sectionDot: { width: 7, height: 7, borderRadius: 4 },
+  sectionLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.6, flex: 1 },
+  sectionCount: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
+  sectionCountText: { fontSize: 11, fontFamily: "Inter_700Bold" },
 
   list: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
   invoiceRow: {
