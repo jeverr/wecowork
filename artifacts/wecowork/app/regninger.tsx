@@ -194,7 +194,7 @@ export default function RegningerScreen() {
     }
   }
 
-  const headerTitle = category === "trustbar" ? "Trustbar" : category === "podcast" ? "Podcast" : "Regninger";
+  const headerTitle = category === "trustbar" ? "Denne uges regning" : category === "podcast" ? "Podcast" : "Regninger";
 
   return (
     <View style={[s.container, { backgroundColor: theme.background }]}>
