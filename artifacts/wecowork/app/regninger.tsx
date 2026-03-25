@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
   Modal,
@@ -173,7 +173,9 @@ export default function RegningerScreen() {
   const topPad = isWeb ? 67 : insets.top;
   const bottomPad = isWeb ? 34 : insets.bottom;
 
-  const [activeTab, setActiveTab] = useState<"unpaid" | "paid">("unpaid");
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const initialTab = params.tab === "podcast" ? "podcast" : "trustbar";
+  const [activeTab, setActiveTab] = useState<"trustbar" | "podcast">(initialTab);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
 
   const { data: invoices = [], isLoading, refetch } = useQuery<Invoice[]>({
@@ -181,9 +183,9 @@ export default function RegningerScreen() {
     queryFn: () => apiFetch("/invoices"),
   });
 
-  const unpaidInvoices = invoices.filter(i => isUnpaid(i.status));
-  const paidInvoices = invoices.filter(i => isApproved(i.status));
-  const displayed = activeTab === "unpaid" ? unpaidInvoices : paidInvoices;
+  const trustbarInvoices = invoices.filter(i => i.type === "trustbar");
+  const podcastInvoices = invoices.filter(i => i.type === "booking");
+  const displayed = activeTab === "trustbar" ? trustbarInvoices : podcastInvoices;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -204,44 +206,46 @@ export default function RegningerScreen() {
         {/* Tab chips */}
         <View style={styles.tabs}>
           <Pressable
-            onPress={() => setActiveTab("unpaid")}
+            onPress={() => setActiveTab("trustbar")}
             style={[
               styles.tab,
               {
-                backgroundColor: activeTab === "unpaid" ? "#EF4444" : theme.backgroundCard,
-                borderColor: activeTab === "unpaid" ? "#EF4444" : theme.border,
+                backgroundColor: activeTab === "trustbar" ? "#1A2744" : theme.backgroundCard,
+                borderColor: activeTab === "trustbar" ? "#1A2744" : theme.border,
               },
             ]}
           >
-            <Text style={[styles.tabText, { color: activeTab === "unpaid" ? "#fff" : theme.textMuted }]}>
-              Ubetalt
+            <Feather name="shopping-bag" size={15} color={activeTab === "trustbar" ? "#fff" : theme.textMuted} />
+            <Text style={[styles.tabText, { color: activeTab === "trustbar" ? "#fff" : theme.textMuted }]}>
+              Trustbar
             </Text>
-            {unpaidInvoices.length > 0 && (
-              <View style={[styles.tabBadge, { backgroundColor: activeTab === "unpaid" ? "rgba(255,255,255,0.25)" : "#EF444420" }]}>
-                <Text style={[styles.tabBadgeText, { color: activeTab === "unpaid" ? "#fff" : "#EF4444" }]}>
-                  {unpaidInvoices.length}
+            {trustbarInvoices.length > 0 && (
+              <View style={[styles.tabBadge, { backgroundColor: activeTab === "trustbar" ? "rgba(255,255,255,0.2)" : "#1A274420" }]}>
+                <Text style={[styles.tabBadgeText, { color: activeTab === "trustbar" ? "#fff" : "#1A2744" }]}>
+                  {trustbarInvoices.length}
                 </Text>
               </View>
             )}
           </Pressable>
 
           <Pressable
-            onPress={() => setActiveTab("paid")}
+            onPress={() => setActiveTab("podcast")}
             style={[
               styles.tab,
               {
-                backgroundColor: activeTab === "paid" ? "#10B981" : theme.backgroundCard,
-                borderColor: activeTab === "paid" ? "#10B981" : theme.border,
+                backgroundColor: activeTab === "podcast" ? "#4A90D9" : theme.backgroundCard,
+                borderColor: activeTab === "podcast" ? "#4A90D9" : theme.border,
               },
             ]}
           >
-            <Text style={[styles.tabText, { color: activeTab === "paid" ? "#fff" : theme.textMuted }]}>
-              Godkendt
+            <Feather name="mic" size={15} color={activeTab === "podcast" ? "#fff" : theme.textMuted} />
+            <Text style={[styles.tabText, { color: activeTab === "podcast" ? "#fff" : theme.textMuted }]}>
+              Podcast
             </Text>
-            {paidInvoices.length > 0 && (
-              <View style={[styles.tabBadge, { backgroundColor: activeTab === "paid" ? "rgba(255,255,255,0.25)" : "#10B98120" }]}>
-                <Text style={[styles.tabBadgeText, { color: activeTab === "paid" ? "#fff" : "#10B981" }]}>
-                  {paidInvoices.length}
+            {podcastInvoices.length > 0 && (
+              <View style={[styles.tabBadge, { backgroundColor: activeTab === "podcast" ? "rgba(255,255,255,0.2)" : "#4A90D920" }]}>
+                <Text style={[styles.tabBadgeText, { color: activeTab === "podcast" ? "#fff" : "#4A90D9" }]}>
+                  {podcastInvoices.length}
                 </Text>
               </View>
             )}
@@ -252,15 +256,15 @@ export default function RegningerScreen() {
         {displayed.length === 0 ? (
           <View style={styles.empty}>
             <View style={[styles.emptyIcon, { backgroundColor: theme.backgroundCard }]}>
-              <Feather name="file-text" size={32} color={theme.textMuted} />
+              <Feather name={activeTab === "trustbar" ? "shopping-bag" : "mic"} size={32} color={theme.textMuted} />
             </View>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              {activeTab === "unpaid" ? "Ingen ubetalte regninger" : "Ingen godkendte regninger"}
+              {activeTab === "trustbar" ? "Ingen Trustbar-regninger" : "Ingen podcast-regninger"}
             </Text>
             <Text style={[styles.emptySub, { color: theme.textMuted }]}>
-              {activeTab === "unpaid"
-                ? "Du har ingen udestående regninger."
-                : "Du har ingen godkendte regninger endnu."}
+              {activeTab === "trustbar"
+                ? "Du har ingen Trustbar-opgørelser endnu."
+                : "Du har ingen podcast-bookinger med betaling endnu."}
             </Text>
           </View>
         ) : (

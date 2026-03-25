@@ -288,7 +288,10 @@ export default function ProfileScreen() {
           <>
             <Text style={[styles.sectionTitle, { color: theme.text }]}>Regninger</Text>
             <View style={[styles.card, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
-              <View style={[styles.invoiceCategoryRow, { borderBottomWidth: 1, borderBottomColor: theme.borderLight }]}>
+              <Pressable
+                onPress={() => router.push({ pathname: "/regninger", params: { tab: "trustbar" } })}
+                style={({ pressed }) => [styles.invoiceCategoryRow, { borderBottomWidth: 1, borderBottomColor: theme.borderLight }, pressed && { opacity: 0.7 }]}
+              >
                 <Feather name="shopping-bag" size={16} color={theme.textMuted} style={{ marginRight: 8 }} />
                 <Text style={[styles.invoiceCategoryName, { color: theme.text }]}>Trustbar</Text>
                 <View style={styles.invoicePills}>
@@ -305,9 +308,13 @@ export default function ProfileScreen() {
                   {trustbarUnpaid === 0 && trustbarPaid === 0 && (
                     <Text style={[styles.invoicePillText, { color: theme.textMuted }]}>Ingen</Text>
                   )}
+                  <Feather name="chevron-right" size={14} color={theme.textMuted} />
                 </View>
-              </View>
-              <View style={styles.invoiceCategoryRow}>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push({ pathname: "/regninger", params: { tab: "podcast" } })}
+                style={({ pressed }) => [styles.invoiceCategoryRow, pressed && { opacity: 0.7 }]}
+              >
                 <Feather name="mic" size={16} color={theme.textMuted} style={{ marginRight: 8 }} />
                 <Text style={[styles.invoiceCategoryName, { color: theme.text }]}>Podcast</Text>
                 <View style={styles.invoicePills}>
@@ -324,8 +331,9 @@ export default function ProfileScreen() {
                   {podcastUnpaid === 0 && podcastPaid === 0 && (
                     <Text style={[styles.invoicePillText, { color: theme.textMuted }]}>Ingen</Text>
                   )}
+                  <Feather name="chevron-right" size={14} color={theme.textMuted} />
                 </View>
-              </View>
+              </Pressable>
               <Pressable
                 onPress={() => router.push("/regninger")}
                 style={({ pressed }) => [styles.seeAllRow, { borderTopColor: theme.borderLight }, pressed && { opacity: 0.7 }]}
