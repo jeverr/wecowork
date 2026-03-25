@@ -140,8 +140,10 @@ export default function ProfileScreen() {
 
   const companyDisplayValue = parseCompanies(user?.company).join(", ") || "–";
 
-  const trustbarInvoices = invoices.filter((inv: any) => inv.type === "trustbar");
-  const podcastInvoices = invoices.filter((inv: any) => inv.type === "booking");
+  const trustbarUnpaid = invoices.filter((inv: any) => inv.type === "trustbar" && inv.status === "pending").length;
+  const trustbarPaid = invoices.filter((inv: any) => inv.type === "trustbar" && inv.status === "approved").length;
+  const podcastUnpaid = invoices.filter((inv: any) => inv.type === "booking" && inv.status === "unpaid").length;
+  const podcastPaid = invoices.filter((inv: any) => inv.type === "booking" && inv.status === "paid").length;
   const totalSpent = invoices.reduce((sum: number, inv: any) => sum + (inv.amount ?? 0), 0);
   const thisMonth = new Date().getMonth();
   const monthlySpent = invoices
@@ -286,18 +288,42 @@ export default function ProfileScreen() {
           <>
             <Text style={[styles.sectionTitle, { color: theme.text }]}>Regninger</Text>
             <View style={[styles.card, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
-              <View style={styles.invoiceCountRow}>
-                <View style={[styles.invoiceCountBox, { backgroundColor: "#EEF2FF", borderColor: "#C7D2FE" }]}>
-                  <Text style={[styles.invoiceCountNum, { color: "#1A2744" }]}>
-                    {trustbarInvoices.length}
-                  </Text>
-                  <Text style={[styles.invoiceCountLabel, { color: "#1A2744" }]}>Trustbar</Text>
+              <View style={[styles.invoiceCategoryRow, { borderBottomWidth: 1, borderBottomColor: theme.borderLight }]}>
+                <Feather name="shopping-bag" size={16} color={theme.textMuted} style={{ marginRight: 8 }} />
+                <Text style={[styles.invoiceCategoryName, { color: theme.text }]}>Trustbar</Text>
+                <View style={styles.invoicePills}>
+                  {trustbarUnpaid > 0 && (
+                    <View style={[styles.invoicePill, { backgroundColor: "#FEF2F2" }]}>
+                      <Text style={[styles.invoicePillText, { color: "#EF4444" }]}>{trustbarUnpaid} ubetalt</Text>
+                    </View>
+                  )}
+                  {trustbarPaid > 0 && (
+                    <View style={[styles.invoicePill, { backgroundColor: "#ECFDF5" }]}>
+                      <Text style={[styles.invoicePillText, { color: "#10B981" }]}>{trustbarPaid} betalt</Text>
+                    </View>
+                  )}
+                  {trustbarUnpaid === 0 && trustbarPaid === 0 && (
+                    <Text style={[styles.invoicePillText, { color: theme.textMuted }]}>Ingen</Text>
+                  )}
                 </View>
-                <View style={[styles.invoiceCountBox, { backgroundColor: "#EBF4FF", borderColor: "#BAD9F9" }]}>
-                  <Text style={[styles.invoiceCountNum, { color: "#4A90D9" }]}>
-                    {podcastInvoices.length}
-                  </Text>
-                  <Text style={[styles.invoiceCountLabel, { color: "#4A90D9" }]}>Podcast</Text>
+              </View>
+              <View style={styles.invoiceCategoryRow}>
+                <Feather name="mic" size={16} color={theme.textMuted} style={{ marginRight: 8 }} />
+                <Text style={[styles.invoiceCategoryName, { color: theme.text }]}>Podcast</Text>
+                <View style={styles.invoicePills}>
+                  {podcastUnpaid > 0 && (
+                    <View style={[styles.invoicePill, { backgroundColor: "#FEF2F2" }]}>
+                      <Text style={[styles.invoicePillText, { color: "#EF4444" }]}>{podcastUnpaid} ubetalt</Text>
+                    </View>
+                  )}
+                  {podcastPaid > 0 && (
+                    <View style={[styles.invoicePill, { backgroundColor: "#ECFDF5" }]}>
+                      <Text style={[styles.invoicePillText, { color: "#10B981" }]}>{podcastPaid} betalt</Text>
+                    </View>
+                  )}
+                  {podcastUnpaid === 0 && podcastPaid === 0 && (
+                    <Text style={[styles.invoicePillText, { color: theme.textMuted }]}>Ingen</Text>
+                  )}
                 </View>
               </View>
               <Pressable
@@ -625,14 +651,14 @@ const styles = StyleSheet.create({
   seeAllRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 12, borderTopWidth: 1 },
   seeAllRowText: { fontSize: 13, fontFamily: "Inter_500Medium" },
 
-  invoiceCountRow: { flexDirection: "row", gap: 10, padding: 12, paddingBottom: 12 },
-  invoiceCountBox: {
-    flex: 1,
+  invoiceCategoryRow: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
-  invoiceCountNum: { fontSize: 20, fontFamily: "Inter_700Bold", marginBottom: 2 },
-  invoiceCountLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  invoiceCategoryName: { fontSize: 14, fontFamily: "Inter_600SemiBold", flex: 1 },
+  invoicePills: { flexDirection: "row", gap: 6, alignItems: "center" },
+  invoicePill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
+  invoicePillText: { fontSize: 12, fontFamily: "Inter_500Medium" },
 });
