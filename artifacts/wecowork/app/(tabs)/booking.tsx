@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import QRCode from "react-native-qrcode-svg";
+import QRCodeWrapper from "@/components/ui/QRCodeWrapper";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Alert,
@@ -1073,11 +1073,9 @@ export default function BookingScreen() {
             >
               <Text style={{ fontSize: 16, fontFamily: "Inter_700Bold", color: theme.text }}>{room.name}</Text>
               <View style={{ backgroundColor: "#FFFFFF", padding: 14, borderRadius: 12 }}>
-                <QRCode
+                <QRCodeWrapper
                   value={`wecowork://walkin?roomId=${room.id}`}
                   size={160}
-                  color="#1A2744"
-                  backgroundColor="#FFFFFF"
                 />
               </View>
               <Text style={{ fontSize: 11, fontFamily: "Inter_400Regular", color: theme.textMuted, textAlign: "center" }}>
