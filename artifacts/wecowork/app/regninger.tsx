@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   Modal,
@@ -260,9 +260,6 @@ export default function RegningerScreen() {
   const topPad = isWeb ? 67 : insets.top;
   const bottomPad = isWeb ? 34 : insets.bottom;
 
-  const params = useLocalSearchParams<{ tab?: string }>();
-  const initialTab = params.tab === "podcast" ? "podcast" : "trustbar";
-  const [activeTab, setActiveTab] = useState<"trustbar" | "podcast">(initialTab);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
 
   const { data: invoices = [], isLoading, refetch } = useQuery<Invoice[]>({
@@ -270,11 +267,13 @@ export default function RegningerScreen() {
     queryFn: () => apiFetch("/invoices"),
   });
 
-  const trustbarInvoices = invoices.filter(i => i.type === "trustbar");
-  const podcastInvoices = invoices.filter(i => i.type === "booking");
-  const displayed = activeTab === "trustbar" ? trustbarInvoices : podcastInvoices;
-  const displayedUnpaid = displayed.filter(i => isUnpaid(i.status));
-  const displayedPaid = displayed.filter(i => isApproved(i.status));
+  const trustbarAll = invoices.filter(i => i.type === "trustbar");
+  const trustbarUnpaid = trustbarAll.filter(i => isUnpaid(i.status));
+  const trustbarPaid = trustbarAll.filter(i => isApproved(i.status));
+
+  const podcastAll = invoices.filter(i => i.type === "booking");
+  const podcastUnpaid = podcastAll.filter(i => isUnpaid(i.status));
+  const podcastPaid = podcastAll.filter(i => isApproved(i.status));
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -292,86 +291,49 @@ export default function RegningerScreen() {
           <View style={{ width: 30 }} />
         </View>
 
-        {/* Tab chips */}
-        <View style={styles.tabs}>
-          <Pressable
-            onPress={() => setActiveTab("trustbar")}
-            style={[
-              styles.tab,
-              {
-                backgroundColor: activeTab === "trustbar" ? "#1A2744" : theme.backgroundCard,
-                borderColor: activeTab === "trustbar" ? "#1A2744" : theme.border,
-              },
-            ]}
-          >
-            <Feather name="shopping-bag" size={15} color={activeTab === "trustbar" ? "#fff" : theme.textMuted} />
-            <Text style={[styles.tabText, { color: activeTab === "trustbar" ? "#fff" : theme.textMuted }]}>
-              Trustbar
-            </Text>
-            {trustbarInvoices.length > 0 && (
-              <View style={[styles.tabBadge, { backgroundColor: activeTab === "trustbar" ? "rgba(255,255,255,0.2)" : "#1A274420" }]}>
-                <Text style={[styles.tabBadgeText, { color: activeTab === "trustbar" ? "#fff" : "#1A2744" }]}>
-                  {trustbarInvoices.length}
-                </Text>
-              </View>
-            )}
-          </Pressable>
-
-          <Pressable
-            onPress={() => setActiveTab("podcast")}
-            style={[
-              styles.tab,
-              {
-                backgroundColor: activeTab === "podcast" ? "#4A90D9" : theme.backgroundCard,
-                borderColor: activeTab === "podcast" ? "#4A90D9" : theme.border,
-              },
-            ]}
-          >
-            <Feather name="mic" size={15} color={activeTab === "podcast" ? "#fff" : theme.textMuted} />
-            <Text style={[styles.tabText, { color: activeTab === "podcast" ? "#fff" : theme.textMuted }]}>
-              Podcast
-            </Text>
-            {podcastInvoices.length > 0 && (
-              <View style={[styles.tabBadge, { backgroundColor: activeTab === "podcast" ? "rgba(255,255,255,0.2)" : "#4A90D920" }]}>
-                <Text style={[styles.tabBadgeText, { color: activeTab === "podcast" ? "#fff" : "#4A90D9" }]}>
-                  {podcastInvoices.length}
-                </Text>
-              </View>
-            )}
-          </Pressable>
-        </View>
-
-        {/* Invoice list */}
-        {displayed.length === 0 ? (
-          <View style={styles.empty}>
-            <View style={[styles.emptyIcon, { backgroundColor: theme.backgroundCard }]}>
-              <Feather name={activeTab === "trustbar" ? "shopping-bag" : "mic"} size={32} color={theme.textMuted} />
+        {/* ── Trustbar ── */}
+        <View style={styles.categoryHeader}>
+          <View style={[styles.categoryIconWrap, { backgroundColor: "#EEF2FF" }]}>
+            <Feather name="shopping-bag" size={16} color="#1A2744" />
+          </View>
+          <Text style={[styles.categoryTitle, { color: theme.text }]}>Trustbar</Text>
+          {trustbarAll.length > 0 && (
+            <View style={[styles.categoryBadge, { backgroundColor: "#EEF2FF" }]}>
+              <Text style={[styles.categoryBadgeText, { color: "#1A2744" }]}>{trustbarAll.length}</Text>
             </View>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              {activeTab === "trustbar" ? "Ingen Trustbar-regninger" : "Ingen podcast-regninger"}
-            </Text>
-            <Text style={[styles.emptySub, { color: theme.textMuted }]}>
-              {activeTab === "trustbar"
-                ? "Du har ingen Trustbar-opgørelser endnu."
-                : "Du har ingen podcast-bookinger med betaling endnu."}
-            </Text>
+          )}
+        </View>
+        {trustbarAll.length === 0 ? (
+          <View style={[styles.emptyCategory, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+            <Text style={[styles.emptyCategoryText, { color: theme.textMuted }]}>Ingen Trustbar-opgørelser endnu</Text>
           </View>
         ) : (
           <>
-            <InvoiceSection
-              label="Afventer"
-              color="#F59E0B"
-              items={displayedUnpaid}
-              onSelect={setSelectedInvoice}
-              theme={theme}
-            />
-            <InvoiceSection
-              label="Betalt"
-              color="#10B981"
-              items={displayedPaid}
-              onSelect={setSelectedInvoice}
-              theme={theme}
-            />
+            <InvoiceSection label="Afventer" color="#F59E0B" items={trustbarUnpaid} onSelect={setSelectedInvoice} theme={theme} />
+            <InvoiceSection label="Betalt" color="#10B981" items={trustbarPaid} onSelect={setSelectedInvoice} theme={theme} />
+          </>
+        )}
+
+        {/* ── Podcast ── */}
+        <View style={[styles.categoryHeader, { marginTop: 24 }]}>
+          <View style={[styles.categoryIconWrap, { backgroundColor: "#EBF4FF" }]}>
+            <Feather name="mic" size={16} color="#4A90D9" />
+          </View>
+          <Text style={[styles.categoryTitle, { color: theme.text }]}>Podcast</Text>
+          {podcastAll.length > 0 && (
+            <View style={[styles.categoryBadge, { backgroundColor: "#EBF4FF" }]}>
+              <Text style={[styles.categoryBadgeText, { color: "#4A90D9" }]}>{podcastAll.length}</Text>
+            </View>
+          )}
+        </View>
+        {podcastAll.length === 0 ? (
+          <View style={[styles.emptyCategory, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+            <Text style={[styles.emptyCategoryText, { color: theme.textMuted }]}>Ingen podcast-bookinger med betaling endnu</Text>
+          </View>
+        ) : (
+          <>
+            <InvoiceSection label="Afventer" color="#F59E0B" items={podcastUnpaid} onSelect={setSelectedInvoice} theme={theme} />
+            <InvoiceSection label="Betalt" color="#10B981" items={podcastPaid} onSelect={setSelectedInvoice} theme={theme} />
           </>
         )}
       </ScrollView>
@@ -400,25 +362,20 @@ const styles = StyleSheet.create({
   backBtn: { padding: 4 },
   headerTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
 
-  tabs: { flexDirection: "row", gap: 10, marginBottom: 20 },
-  tab: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    gap: 8,
-  },
-  tabText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
-  tabBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
-  tabBadgeText: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  categoryHeader: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 },
+  categoryIconWrap: { width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  categoryTitle: { fontSize: 16, fontFamily: "Inter_700Bold", flex: 1 },
+  categoryBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  categoryBadgeText: { fontSize: 12, fontFamily: "Inter_700Bold" },
 
-  empty: { alignItems: "center", paddingVertical: 56 },
-  emptyIcon: { width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center", marginBottom: 16 },
-  emptyTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold", marginBottom: 8 },
-  emptySub: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20, paddingHorizontal: 20 },
+  emptyCategory: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 20,
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  emptyCategoryText: { fontSize: 13, fontFamily: "Inter_400Regular" },
 
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
   sectionDot: { width: 7, height: 7, borderRadius: 4 },
