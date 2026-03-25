@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { walkinSessionsTable, bookingsTable, roomsTable, usersTable } from "@workspace/db/schema";
-import { eq, and, isNull, lt, gt } from "drizzle-orm";
+import { eq, and, isNull, lt, gt, lte, gte } from "drizzle-orm";
 import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
 
 const router: IRouter = Router();
@@ -57,6 +57,32 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
 
   const now = new Date();
 
+  // Block if room is currently booked
+  const currentBookings = await db
+    .select()
+    .from(bookingsTable)
+    .where(
+      and(
+        eq(bookingsTable.roomId, roomId),
+        eq(bookingsTable.status, "confirmed"),
+        lte(bookingsTable.startTime, now),
+        gte(bookingsTable.endTime, now)
+      )
+    )
+    .limit(1);
+
+  if (currentBookings.length > 0) {
+    const booking = currentBookings[0];
+    const endH = booking.endTime.getHours().toString().padStart(2, "0");
+    const endM = booking.endTime.getMinutes().toString().padStart(2, "0");
+    res.status(409).json({
+      error: "Conflict",
+      message: `${room.name} er booket lige nu (til kl. ${endH}:${endM})`,
+    });
+    return;
+  }
+
+  // Block if there's an active drop-in session by someone else
   const existingSession = await db
     .select()
     .from(walkinSessionsTable)
@@ -73,6 +99,7 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     return;
   }
 
+  // Block if a booking starts within the next 15 minutes
   const soon = new Date(now.getTime() + FIFTEEN_MINUTES_MS);
   const upcomingBookings = await db
     .select()
@@ -92,7 +119,7 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     const minutesUntil = Math.ceil((booking.startTime.getTime() - now.getTime()) / 60000);
     res.status(409).json({
       error: "Conflict",
-      message: `${room.name} er booket om ${minutesUntil} minutter`,
+      message: `${room.name} er booket om ${minutesUntil} minut${minutesUntil === 1 ? "" : "ter"}`,
     });
     return;
   }

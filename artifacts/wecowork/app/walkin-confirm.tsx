@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -53,6 +53,29 @@ export default function WalkinConfirmScreen() {
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<WalkinSession | null>(null);
+  const [autoTerminated, setAutoTerminated] = useState(false);
+  // Track whether we've seen our session confirmed in at least one successful poll
+  const sessionConfirmedRef = useRef(false);
+
+  // Poll active walkin sessions to detect auto-termination by the server scheduler
+  const { data: activeSessions = [] } = useQuery<WalkinSession[]>({
+    queryKey: ["walkin"],
+    queryFn: () => apiFetch("/walkin"),
+    refetchInterval: activeSession ? 20000 : false,
+  });
+
+  useEffect(() => {
+    if (!activeSession) return;
+    const stillActive = activeSessions.some(s => s.id === activeSession.id);
+    if (stillActive) {
+      // Session confirmed alive in a poll — safe to detect future disappearance
+      sessionConfirmedRef.current = true;
+    } else if (sessionConfirmedRef.current) {
+      // Was confirmed before, now gone → auto-terminated by scheduler
+      setActiveSession(null);
+      setAutoTerminated(true);
+    }
+  }, [activeSessions, activeSession]);
 
   const { data: rooms = [] } = useQuery<Room[]>({
     queryKey: ["rooms"],
@@ -131,6 +154,16 @@ export default function WalkinConfirmScreen() {
             </Text>
           )}
         </View>
+
+        {/* Auto-terminated notice */}
+        {autoTerminated && (
+          <View style={[styles.errorCard, { backgroundColor: "#FFF7ED", borderColor: "#FDBA74" }]}>
+            <Feather name="clock" size={20} color="#EA580C" />
+            <Text style={[styles.errorText, { color: "#C2410C" }]}>
+              Din session blev automatisk afsluttet — der starter et booket møde snart.
+            </Text>
+          </View>
+        )}
 
         {/* Active session view */}
         {activeSession ? (
