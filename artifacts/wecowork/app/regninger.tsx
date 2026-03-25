@@ -18,6 +18,8 @@ import Colors from "@/constants/colors";
 import { apiFetch } from "@/lib/api";
 
 type InvoiceStatus = "pending" | "approved" | "rejected" | "unpaid" | "paid";
+type Category = "trustbar" | "podcast";
+type StatusFilter = "afventer" | "betalt";
 
 interface Invoice {
   id: string;
@@ -31,7 +33,7 @@ interface Invoice {
 }
 
 function isUnpaid(s: InvoiceStatus) { return s === "pending" || s === "unpaid"; }
-function isPaid(s: InvoiceStatus)   { return s === "approved" || s === "paid"; }
+function isPaid(s: InvoiceStatus) { return s === "approved" || s === "paid"; }
 
 function fmtAmount(n: number) {
   return n.toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kr.";
@@ -44,10 +46,7 @@ function fmtTime(iso: string) {
 }
 
 type SnapshotEntry = {
-  purchaseId?: number;
-  date?: string;
   items: { productName: string; quantity: number; unitPrice: number }[];
-  amount?: number;
 };
 
 function DetailModal({ inv, onClose, theme }: { inv: Invoice; onClose: () => void; theme: any }) {
@@ -142,16 +141,6 @@ function DetailModal({ inv, onClose, theme }: { inv: Invoice; onClose: () => voi
   );
 }
 
-type Section = {
-  categoryIcon: "shopping-bag" | "mic";
-  categoryLabel: string;
-  categoryColor: string;
-  categoryBg: string;
-  statusLabel: string;
-  statusColor: string;
-  items: Invoice[];
-};
-
 export default function RegningerScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? "light"];
@@ -160,6 +149,8 @@ export default function RegningerScreen() {
   const topPad = isWeb ? 67 : insets.top;
   const bottomPad = isWeb ? 34 : insets.bottom;
 
+  const [category, setCategory] = useState<Category | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("afventer");
   const [selected, setSelected] = useState<Invoice | null>(null);
 
   const { data: invoices = [], isLoading, refetch } = useQuery<Invoice[]>({
@@ -167,116 +158,203 @@ export default function RegningerScreen() {
     queryFn: () => apiFetch("/invoices"),
   });
 
-  const sections: Section[] = [
-    {
-      categoryIcon: "shopping-bag",
-      categoryLabel: "Trustbar",
-      categoryColor: "#1A2744",
-      categoryBg: "#EEF2FF",
-      statusLabel: "Afventer",
-      statusColor: "#F59E0B",
-      items: invoices.filter(i => i.type === "trustbar" && isUnpaid(i.status)),
-    },
-    {
-      categoryIcon: "shopping-bag",
-      categoryLabel: "Trustbar",
-      categoryColor: "#1A2744",
-      categoryBg: "#EEF2FF",
-      statusLabel: "Betalt",
-      statusColor: "#10B981",
-      items: invoices.filter(i => i.type === "trustbar" && isPaid(i.status)),
-    },
-    {
-      categoryIcon: "mic",
-      categoryLabel: "Podcast",
-      categoryColor: "#4A90D9",
-      categoryBg: "#EBF4FF",
-      statusLabel: "Afventer",
-      statusColor: "#F59E0B",
-      items: invoices.filter(i => i.type === "booking" && isUnpaid(i.status)),
-    },
-    {
-      categoryIcon: "mic",
-      categoryLabel: "Podcast",
-      categoryColor: "#4A90D9",
-      categoryBg: "#EBF4FF",
-      statusLabel: "Betalt",
-      statusColor: "#10B981",
-      items: invoices.filter(i => i.type === "booking" && isPaid(i.status)),
-    },
-  ].filter(sec => sec.items.length > 0);
+  const trustbarAll = invoices.filter(i => i.type === "trustbar");
+  const podcastAll = invoices.filter(i => i.type === "booking");
+
+  const trustbarAfventer = trustbarAll.filter(i => isUnpaid(i.status));
+  const trustbarBetalt = trustbarAll.filter(i => isPaid(i.status));
+  const podcastAfventer = podcastAll.filter(i => isUnpaid(i.status));
+  const podcastBetalt = podcastAll.filter(i => isPaid(i.status));
+
+  const currentList =
+    category === "trustbar"
+      ? statusFilter === "afventer" ? trustbarAfventer : trustbarBetalt
+      : category === "podcast"
+      ? statusFilter === "afventer" ? podcastAfventer : podcastBetalt
+      : [];
+
+  const afventerCount = category === "trustbar" ? trustbarAfventer.length : podcastAfventer.length;
+  const betaltCount = category === "trustbar" ? trustbarBetalt.length : podcastBetalt.length;
+
+  function openCategory(cat: Category) {
+    setCategory(cat);
+    setStatusFilter("afventer");
+    setSelected(null);
+  }
+
+  function goBack() {
+    if (category) {
+      setCategory(null);
+    } else {
+      router.back();
+    }
+  }
+
+  const headerTitle = category === "trustbar" ? "Trustbar" : category === "podcast" ? "Podcast" : "Regninger";
 
   return (
     <View style={[s.container, { backgroundColor: theme.background }]}>
       <ScrollView
         contentContainerStyle={{ paddingTop: topPad, paddingBottom: bottomPad + 32 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch} tintColor={theme.textMuted} />}
+        refreshControl={
+          category === null
+            ? <RefreshControl refreshing={isLoading} onRefresh={refetch} tintColor={theme.textMuted} />
+            : undefined
+        }
       >
         {/* Header */}
-        <View style={[s.header, { borderBottomColor: theme.borderLight }]}>
-          <Pressable onPress={() => router.back()} hitSlop={8}>
+        <View style={s.header}>
+          <Pressable onPress={goBack} hitSlop={12} style={s.backBtn}>
             <Feather name="arrow-left" size={22} color={theme.text} />
           </Pressable>
-          <Text style={[s.headerTitle, { color: theme.text }]}>Regninger</Text>
-          <View style={{ width: 22 }} />
+          <Text style={[s.headerTitle, { color: theme.text }]}>{headerTitle}</Text>
+          <View style={{ width: 34 }} />
         </View>
 
-        {invoices.length === 0 && !isLoading ? (
-          <View style={s.emptyWrap}>
-            <Feather name="file-text" size={40} color={theme.textMuted} />
-            <Text style={[s.emptyText, { color: theme.textMuted }]}>Ingen regninger endnu</Text>
-          </View>
-        ) : (
-          sections.map((sec, si) => (
-            <View key={si}>
-              {/* Section header */}
-              <View style={[s.secHeader, { backgroundColor: theme.backgroundCard, borderTopColor: theme.borderLight, borderBottomColor: theme.borderLight }]}>
-                <View style={[s.secIcon, { backgroundColor: sec.categoryBg }]}>
-                  <Feather name={sec.categoryIcon} size={13} color={sec.categoryColor} />
-                </View>
-                <Text style={[s.secCategory, { color: theme.text }]}>{sec.categoryLabel}</Text>
-                <Text style={[s.secDivider, { color: theme.textMuted }]}>·</Text>
-                <View style={[s.secStatusDot, { backgroundColor: sec.statusColor }]} />
-                <Text style={[s.secStatus, { color: theme.textSecondary }]}>{sec.statusLabel}</Text>
-                <View style={[s.secBadge, { backgroundColor: sec.statusColor + "20" }]}>
-                  <Text style={[s.secBadgeText, { color: sec.statusColor }]}>{sec.items.length}</Text>
-                </View>
+        {/* ── Level 1: Kategori-valg ── */}
+        {category === null && (
+          <View style={s.categoryList}>
+            <Pressable
+              onPress={() => openCategory("trustbar")}
+              style={({ pressed }) => [s.categoryCard, { backgroundColor: theme.backgroundCard, borderColor: theme.border }, pressed && { opacity: 0.75 }]}
+            >
+              <View style={[s.categoryCardIcon, { backgroundColor: "#EEF2FF" }]}>
+                <Feather name="shopping-bag" size={22} color="#1A2744" />
               </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.categoryCardTitle, { color: theme.text }]}>Trustbar</Text>
+                <Text style={[s.categoryCardSub, { color: theme.textMuted }]}>
+                  {trustbarAfventer.length > 0
+                    ? `${trustbarAfventer.length} afventer`
+                    : trustbarBetalt.length > 0
+                    ? `${trustbarBetalt.length} betalt`
+                    : "Ingen regninger"}
+                </Text>
+              </View>
+              {trustbarAfventer.length > 0 && (
+                <View style={[s.categoryBadge, { backgroundColor: "#FEF3C7" }]}>
+                  <Text style={[s.categoryBadgeText, { color: "#D97706" }]}>{trustbarAfventer.length}</Text>
+                </View>
+              )}
+              <Feather name="chevron-right" size={18} color={theme.textMuted} />
+            </Pressable>
 
-              {/* Rows */}
-              {sec.items.map((inv, ii) => (
-                <Pressable
-                  key={inv.id}
-                  onPress={() => setSelected(inv)}
-                  style={({ pressed }) => [
-                    s.row,
-                    { borderBottomColor: theme.borderLight },
-                    ii === sec.items.length - 1 && { borderBottomWidth: 0 },
-                    pressed && { opacity: 0.65 },
-                  ]}
-                >
-                  <View style={s.rowLeft}>
-                    <Text style={[s.rowTitle, { color: theme.text }]} numberOfLines={1}>{inv.title}</Text>
-                    <Text style={[s.rowDate, { color: theme.textMuted }]}>{fmtDate(inv.date)}</Text>
-                  </View>
-                  <View style={s.rowRight}>
-                    <Text style={[s.rowAmount, { color: theme.text }]}>{fmtAmount(inv.amount)}</Text>
-                    <Feather
-                      name={isPaid(inv.status) ? "check-circle" : "clock"}
-                      size={13}
-                      color={sec.statusColor}
-                      style={{ marginTop: 3 }}
-                    />
-                  </View>
-                  <Feather name="chevron-right" size={15} color={theme.textMuted} style={{ marginLeft: 8 }} />
-                </Pressable>
-              ))}
+            <Pressable
+              onPress={() => openCategory("podcast")}
+              style={({ pressed }) => [s.categoryCard, { backgroundColor: theme.backgroundCard, borderColor: theme.border }, pressed && { opacity: 0.75 }]}
+            >
+              <View style={[s.categoryCardIcon, { backgroundColor: "#EBF4FF" }]}>
+                <Feather name="mic" size={22} color="#4A90D9" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.categoryCardTitle, { color: theme.text }]}>Podcast</Text>
+                <Text style={[s.categoryCardSub, { color: theme.textMuted }]}>
+                  {podcastAfventer.length > 0
+                    ? `${podcastAfventer.length} afventer`
+                    : podcastBetalt.length > 0
+                    ? `${podcastBetalt.length} betalt`
+                    : "Ingen regninger"}
+                </Text>
+              </View>
+              {podcastAfventer.length > 0 && (
+                <View style={[s.categoryBadge, { backgroundColor: "#FEF3C7" }]}>
+                  <Text style={[s.categoryBadgeText, { color: "#D97706" }]}>{podcastAfventer.length}</Text>
+                </View>
+              )}
+              <Feather name="chevron-right" size={18} color={theme.textMuted} />
+            </Pressable>
+          </View>
+        )}
 
-              {/* Spacer between sections */}
-              <View style={{ height: 20 }} />
+        {/* ── Level 2: Status-filter + liste ── */}
+        {category !== null && (
+          <View style={{ paddingHorizontal: 20 }}>
+            {/* Afventer / Betalt knapper */}
+            <View style={s.filterRow}>
+              <Pressable
+                onPress={() => setStatusFilter("afventer")}
+                style={[
+                  s.filterBtn,
+                  { borderColor: statusFilter === "afventer" ? "#F59E0B" : theme.border },
+                  statusFilter === "afventer" && { backgroundColor: "#FEF3C7" },
+                ]}
+              >
+                <Feather name="clock" size={14} color={statusFilter === "afventer" ? "#D97706" : theme.textMuted} />
+                <Text style={[s.filterBtnText, { color: statusFilter === "afventer" ? "#D97706" : theme.textMuted }]}>
+                  Afventer
+                </Text>
+                {afventerCount > 0 && (
+                  <View style={[s.filterBadge, { backgroundColor: statusFilter === "afventer" ? "#D9770630" : theme.borderLight }]}>
+                    <Text style={[s.filterBadgeText, { color: statusFilter === "afventer" ? "#D97706" : theme.textMuted }]}>
+                      {afventerCount}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+
+              <Pressable
+                onPress={() => setStatusFilter("betalt")}
+                style={[
+                  s.filterBtn,
+                  { borderColor: statusFilter === "betalt" ? "#10B981" : theme.border },
+                  statusFilter === "betalt" && { backgroundColor: "#ECFDF5" },
+                ]}
+              >
+                <Feather name="check-circle" size={14} color={statusFilter === "betalt" ? "#10B981" : theme.textMuted} />
+                <Text style={[s.filterBtnText, { color: statusFilter === "betalt" ? "#10B981" : theme.textMuted }]}>
+                  Betalt
+                </Text>
+                {betaltCount > 0 && (
+                  <View style={[s.filterBadge, { backgroundColor: statusFilter === "betalt" ? "#10B98130" : theme.borderLight }]}>
+                    <Text style={[s.filterBadgeText, { color: statusFilter === "betalt" ? "#10B981" : theme.textMuted }]}>
+                      {betaltCount}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
             </View>
-          ))
+
+            {/* Liste */}
+            {currentList.length === 0 ? (
+              <View style={s.emptyWrap}>
+                <Feather name={statusFilter === "afventer" ? "clock" : "check-circle"} size={36} color={theme.textMuted} />
+                <Text style={[s.emptyText, { color: theme.textMuted }]}>
+                  {statusFilter === "afventer" ? "Ingen afventende regninger" : "Ingen betalte regninger"}
+                </Text>
+              </View>
+            ) : (
+              <View style={[s.list, { backgroundColor: theme.backgroundCard, borderColor: theme.border }]}>
+                {currentList.map((inv, i) => (
+                  <Pressable
+                    key={inv.id}
+                    onPress={() => setSelected(inv)}
+                    style={({ pressed }) => [
+                      s.row,
+                      { borderBottomColor: theme.borderLight },
+                      i === currentList.length - 1 && { borderBottomWidth: 0 },
+                      pressed && { opacity: 0.65 },
+                    ]}
+                  >
+                    <View style={s.rowLeft}>
+                      <Text style={[s.rowTitle, { color: theme.text }]} numberOfLines={1}>{inv.title}</Text>
+                      <Text style={[s.rowDate, { color: theme.textMuted }]}>{fmtDate(inv.date)}</Text>
+                    </View>
+                    <View style={s.rowRight}>
+                      <Text style={[s.rowAmount, { color: theme.text }]}>{fmtAmount(inv.amount)}</Text>
+                      <Feather
+                        name={isPaid(inv.status) ? "check-circle" : "clock"}
+                        size={13}
+                        color={isPaid(inv.status) ? "#10B981" : "#F59E0B"}
+                        style={{ marginTop: 3 }}
+                      />
+                    </View>
+                    <Feather name="chevron-right" size={15} color={theme.textMuted} style={{ marginLeft: 8 }} />
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
         )}
       </ScrollView>
 
@@ -294,36 +372,52 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 20,
     paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
   },
-  headerTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },
+  backBtn: { padding: 4 },
+  headerTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
 
-  emptyWrap: { alignItems: "center", paddingTop: 80, gap: 12 },
-  emptyText: { fontSize: 15, fontFamily: "Inter_400Regular" },
-
-  secHeader: {
+  categoryList: { paddingHorizontal: 20, gap: 14 },
+  categoryCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 14,
+    padding: 18,
+    borderRadius: 18,
+    borderWidth: 1,
   },
-  secIcon: { width: 22, height: 22, borderRadius: 6, alignItems: "center", justifyContent: "center" },
-  secCategory: { fontSize: 13, fontFamily: "Inter_700Bold" },
-  secDivider: { fontSize: 13 },
-  secStatusDot: { width: 6, height: 6, borderRadius: 3 },
-  secStatus: { fontSize: 13, fontFamily: "Inter_500Medium", flex: 1 },
-  secBadge: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
-  secBadgeText: { fontSize: 11, fontFamily: "Inter_700Bold" },
+  categoryCardIcon: { width: 46, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  categoryCardTitle: { fontSize: 17, fontFamily: "Inter_700Bold", marginBottom: 3 },
+  categoryCardSub: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  categoryBadge: { borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4, marginRight: 4 },
+  categoryBadgeText: { fontSize: 13, fontFamily: "Inter_700Bold" },
 
+  filterRow: { flexDirection: "row", gap: 12, marginBottom: 20 },
+  filterBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 13,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  filterBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  filterBadge: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
+  filterBadgeText: { fontSize: 11, fontFamily: "Inter_700Bold" },
+
+  emptyWrap: { alignItems: "center", paddingTop: 60, gap: 12 },
+  emptyText: { fontSize: 14, fontFamily: "Inter_400Regular" },
+
+  list: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
+    gap: 12,
   },
   rowLeft: { flex: 1, gap: 3 },
   rowTitle: { fontSize: 14, fontFamily: "Inter_500Medium" },
@@ -331,7 +425,6 @@ const s = StyleSheet.create({
   rowRight: { alignItems: "flex-end", gap: 2 },
   rowAmount: { fontSize: 14, fontFamily: "Inter_700Bold" },
 
-  // Detail modal
   overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.45)" },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: "85%" },
   handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#00000030", alignSelf: "center", marginBottom: 20 },
