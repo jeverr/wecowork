@@ -1003,16 +1003,15 @@ export default function BookingScreen() {
                   <Text style={[styles.roomChipText, { color: isActive ? "#FFFFFF" : theme.text }]}>
                     {room.name}
                   </Text>
-                  {walkinActive && (
+                  {(walkinActive || bookedNow) ? (
+                    <View style={{
+                      width: 7, height: 7, borderRadius: 3.5,
+                      backgroundColor: isActive ? "#FCA5A5" : "#EF4444",
+                    }} />
+                  ) : (
                     <View style={{
                       width: 7, height: 7, borderRadius: 3.5,
                       backgroundColor: isActive ? "#86EFAC" : "#10B981",
-                    }} />
-                  )}
-                  {!walkinActive && bookedNow && (
-                    <View style={{
-                      width: 7, height: 7, borderRadius: 3.5,
-                      backgroundColor: isActive ? "#BAE6FD" : "#60A5FA",
                     }} />
                   )}
                 </Pressable>

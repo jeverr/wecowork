@@ -1,6 +1,6 @@
 import { db } from "@workspace/db";
 import { walkinSessionsTable, bookingsTable } from "@workspace/db/schema";
-import { eq, and, isNull, gt, lt } from "drizzle-orm";
+import { eq, and, isNull, gt, lte } from "drizzle-orm";
 
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
 const CHECK_INTERVAL_MS = 30 * 1000; // every 30 seconds
@@ -27,7 +27,7 @@ async function terminateExpiringSessions() {
           eq(bookingsTable.roomId, session.roomId),
           eq(bookingsTable.status, "confirmed"),
           gt(bookingsTable.startTime, now),
-          lt(bookingsTable.startTime, cutoff)
+          lte(bookingsTable.startTime, cutoff)
         )
       )
       .limit(1);

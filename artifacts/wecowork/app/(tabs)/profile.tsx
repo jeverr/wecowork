@@ -102,6 +102,18 @@ export default function ProfileScreen() {
     enabled: user?.role !== "admin",
   });
 
+  interface WalkinSession { id: number; roomId: number; userId: number; roomName: string; startedAt: string; endedAt: string | null; }
+  const { data: walkinSessions = [] } = useQuery<WalkinSession[]>({
+    queryKey: ["walkin"],
+    queryFn: () => apiFetch("/walkin"),
+    refetchInterval: 30000,
+  });
+  const myActiveWalkin = walkinSessions.find(ws => ws.userId === user?.id && ws.endedAt === null) ?? null;
+  const endWalkinMutation = useMutation({
+    mutationFn: (id: number) => apiFetch(`/walkin/${id}`, { method: "DELETE" }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["walkin"] }); },
+  });
+
   const initials = user?.name?.split(" ").map(n => n[0]).slice(0, 2).join("").toUpperCase() ?? "?";
 
   const handleSave = async () => {
@@ -217,6 +229,48 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.content}>
+        {/* Active drop-in card */}
+        {myActiveWalkin !== null && (
+          <View style={{
+            backgroundColor: "#ECFDF5",
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: "#A7F3D0",
+            padding: 16,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            marginBottom: 16,
+          }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#10B981" }} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#065F46" }}>
+                Drop-in aktiv · {myActiveWalkin.roomName}
+              </Text>
+              <Text style={{ fontSize: 12, fontFamily: "Inter_400Regular", color: "#059669" }}>
+                {`Startet kl. ${new Date(myActiveWalkin.startedAt).getHours().toString().padStart(2, "0")}:${new Date(myActiveWalkin.startedAt).getMinutes().toString().padStart(2, "0")}`}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                endWalkinMutation.mutate(myActiveWalkin.id);
+              }}
+              disabled={endWalkinMutation.isPending}
+              style={{
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                backgroundColor: "#10B981",
+                borderRadius: 20,
+              }}
+            >
+              <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" }}>
+                {endWalkinMutation.isPending ? "..." : "Afslut"}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
         {/* Profile info */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Profil</Text>

@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { walkinSessionsTable, bookingsTable, roomsTable, usersTable } from "@workspace/db/schema";
-import { eq, and, isNull, lt, gt, lte, gte } from "drizzle-orm";
+import { eq, and, isNull, lte, gt, gte } from "drizzle-orm";
 import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
 
 const router: IRouter = Router();
@@ -109,7 +109,7 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
         eq(bookingsTable.roomId, roomId),
         eq(bookingsTable.status, "confirmed"),
         gt(bookingsTable.startTime, now),
-        lt(bookingsTable.startTime, soon)
+        lte(bookingsTable.startTime, soon)
       )
     )
     .limit(1);
