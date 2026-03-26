@@ -131,8 +131,8 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
       .values({ roomId, userId: req.userId!, startedAt: now })
       .returning();
     session = inserted;
-  } catch (err: any) {
-    if (err?.code === "23505") {
+  } catch (err: unknown) {
+    if (typeof err === "object" && err !== null && "code" in err && (err as { code: unknown }).code === "23505") {
       res.status(409).json({ error: "Conflict", message: `${room.name} er allerede i brug` });
       return;
     }
