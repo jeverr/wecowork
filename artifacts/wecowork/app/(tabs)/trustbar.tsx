@@ -300,7 +300,7 @@ export default function TrustbarScreen() {
   const cartTotal = Array.from(cart.values()).reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   const cartCount = Array.from(cart.values()).reduce((sum, item) => sum + item.quantity, 0);
 
-  const categories = [...new Set(products.map(p => p.category ?? "Andet"))];
+  const categories = [...new Set(products.map(p => p.category ?? "Andet"))].sort((a, b) => a.localeCompare(b, "da"));
   const groupedProducts = categories.reduce((acc, cat) => {
     acc[cat] = products.filter(p => (p.category ?? "Andet") === cat && (isAdmin || p.isAvailable));
     return acc;

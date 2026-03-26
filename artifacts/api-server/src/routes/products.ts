@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { productsTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, asc } from "drizzle-orm";
 import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
 
 const router: IRouter = Router();
@@ -19,7 +19,7 @@ const toDto = (p: typeof productsTable.$inferSelect) => ({
 });
 
 router.get("/", async (_req, res) => {
-  const products = await db.select().from(productsTable);
+  const products = await db.select().from(productsTable).orderBy(asc(productsTable.id));
   res.json(products.map(toDto));
 });
 
