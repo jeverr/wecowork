@@ -124,14 +124,20 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     return;
   }
 
-  const [session] = await db
-    .insert(walkinSessionsTable)
-    .values({
-      roomId,
-      userId: req.userId!,
-      startedAt: now,
-    })
-    .returning();
+  let session: typeof walkinSessionsTable.$inferSelect;
+  try {
+    const [inserted] = await db
+      .insert(walkinSessionsTable)
+      .values({ roomId, userId: req.userId!, startedAt: now })
+      .returning();
+    session = inserted;
+  } catch (err: any) {
+    if (err?.code === "23505") {
+      res.status(409).json({ error: "Conflict", message: `${room.name} er allerede i brug` });
+      return;
+    }
+    throw err;
+  }
 
   const users = await db.select().from(usersTable).where(eq(usersTable.id, req.userId!)).limit(1);
 
