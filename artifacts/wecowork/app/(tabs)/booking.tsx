@@ -736,12 +736,39 @@ export default function BookingScreen() {
     refetchInterval: 30000,
   });
 
+  const todayDateStr = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+
+  const { data: todayAllBookings = [] } = useQuery<Booking[]>({
+    queryKey: ["bookings", "all-today", todayDateStr],
+    queryFn: () => apiFetch(`/bookings?date=${todayDateStr}`),
+    refetchInterval: 60000,
+  });
+
   const activeWalkinForRoom = walkinSessions.filter(
     ws => ws.roomId === selectedRoomId && ws.endedAt === null
   );
 
+  const myActiveWalkin = walkinSessions.find(ws => ws.userId === user?.id && ws.endedAt === null) ?? null;
+
+  const endWalkinMutation = useMutation({
+    mutationFn: (id: number) => apiFetch(`/walkin/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["walkin"] });
+    },
+  });
+
   const isRoomWalkinActive = (roomId: number) =>
     walkinSessions.some(ws => ws.roomId === roomId && ws.endedAt === null);
+
+  const isRoomBookedNow = (roomId: number) => {
+    const now = new Date();
+    return todayAllBookings.some(
+      b => b.roomId === roomId && new Date(b.startTime) <= now && new Date(b.endTime) >= now
+    );
+  };
 
   const markPaidMutation = useMutation({
     mutationFn: (id: number) => apiFetch(`/bookings/${id}/mark-paid`, { method: "PATCH" }),
@@ -958,6 +985,7 @@ export default function BookingScreen() {
             {rooms.map(room => {
               const isActive = selectedRoomId === room.id;
               const walkinActive = isRoomWalkinActive(room.id);
+              const bookedNow = isRoomBookedNow(room.id);
               return (
                 <Pressable
                   key={room.id}
@@ -981,10 +1009,57 @@ export default function BookingScreen() {
                       backgroundColor: isActive ? "#86EFAC" : "#10B981",
                     }} />
                   )}
+                  {!walkinActive && bookedNow && (
+                    <View style={{
+                      width: 7, height: 7, borderRadius: 3.5,
+                      backgroundColor: isActive ? "#BAE6FD" : "#60A5FA",
+                    }} />
+                  )}
                 </Pressable>
               );
             })}
           </View>
+
+          {/* Active drop-in banner for current user */}
+          {myActiveWalkin !== null && (
+            <View style={{
+              flexDirection: "row",
+              alignItems: "center",
+              backgroundColor: "#ECFDF5",
+              borderBottomWidth: 1,
+              borderBottomColor: "#A7F3D0",
+              paddingHorizontal: 16,
+              paddingVertical: 10,
+              gap: 10,
+            }}>
+              <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: "#10B981" }} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#065F46" }}>
+                  Drop-in aktiv · {myActiveWalkin.roomName}
+                </Text>
+                <Text style={{ fontSize: 11, fontFamily: "Inter_400Regular", color: "#059669" }}>
+                  {`Startet kl. ${new Date(myActiveWalkin.startedAt).getHours().toString().padStart(2, "0")}:${new Date(myActiveWalkin.startedAt).getMinutes().toString().padStart(2, "0")}`}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  endWalkinMutation.mutate(myActiveWalkin.id);
+                }}
+                disabled={endWalkinMutation.isPending}
+                style={{
+                  paddingHorizontal: 14,
+                  paddingVertical: 7,
+                  backgroundColor: "#10B981",
+                  borderRadius: 20,
+                }}
+              >
+                <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" }}>
+                  {endWalkinMutation.isPending ? "..." : "Afslut"}
+                </Text>
+              </Pressable>
+            </View>
+          )}
 
           {/* Booking timeline */}
           <BookingTimeline
@@ -1052,10 +1127,81 @@ export default function BookingScreen() {
           contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 100, gap: 20 }}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={{ fontSize: 22, fontFamily: "Inter_700Bold", color: theme.text, marginBottom: 4 }}>
+          {/* Active drop-in sessions panel */}
+          <View>
+            <Text style={{ fontSize: 18, fontFamily: "Inter_700Bold", color: theme.text, marginBottom: 10 }}>
+              Aktive drop-in sessions
+            </Text>
+            {walkinSessions.length === 0 ? (
+              <View style={{
+                backgroundColor: theme.backgroundCard,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: theme.border,
+                padding: 16,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+              }}>
+                <Feather name="users" size={18} color={theme.textMuted} />
+                <Text style={{ fontSize: 14, fontFamily: "Inter_400Regular", color: theme.textMuted }}>
+                  Ingen aktive drop-in sessions
+                </Text>
+              </View>
+            ) : (
+              walkinSessions.map(ws => {
+                const startD = new Date(ws.startedAt);
+                return (
+                  <View
+                    key={ws.id}
+                    style={{
+                      backgroundColor: "#ECFDF5",
+                      borderRadius: 14,
+                      borderWidth: 1,
+                      borderColor: "#A7F3D0",
+                      padding: 14,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 12,
+                      marginBottom: 8,
+                    }}
+                  >
+                    <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: "#10B981" }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#065F46" }}>
+                        {ws.userName}
+                      </Text>
+                      <Text style={{ fontSize: 12, fontFamily: "Inter_400Regular", color: "#059669" }}>
+                        {ws.roomName} · siden kl. {startD.getHours().toString().padStart(2, "0")}:{startD.getMinutes().toString().padStart(2, "0")}
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        endWalkinMutation.mutate(ws.id);
+                      }}
+                      disabled={endWalkinMutation.isPending}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        backgroundColor: "#10B981",
+                        borderRadius: 20,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" }}>
+                        Afslut
+                      </Text>
+                    </Pressable>
+                  </View>
+                );
+              })
+            )}
+          </View>
+
+          <Text style={{ fontSize: 18, fontFamily: "Inter_700Bold", color: theme.text, marginBottom: 0 }}>
             Drop-in QR Koder
           </Text>
-          <Text style={{ fontSize: 14, fontFamily: "Inter_400Regular", color: theme.textMuted, marginBottom: 8 }}>
+          <Text style={{ fontSize: 14, fontFamily: "Inter_400Regular", color: theme.textMuted, marginBottom: 0 }}>
             Print disse koder og hæng dem op i hvert mødelokale.
           </Text>
           {rooms.filter(r => r.type === "meeting").map(room => (
