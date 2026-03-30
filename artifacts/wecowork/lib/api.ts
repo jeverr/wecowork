@@ -5,6 +5,11 @@ function getApiBase(): string {
   if (Platform.OS === "web") {
     return "/api";
   }
+  // EXPO_PUBLIC_API_URL: full override URL for production EAS builds (e.g. https://myapp.replit.app/api)
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
+  }
+  // EXPO_PUBLIC_DOMAIN: domain-only fallback (set automatically by build script in dev/production)
   return `https://${process.env.EXPO_PUBLIC_DOMAIN ?? ""}/api`;
 }
 
@@ -18,11 +23,24 @@ export async function apiFetch(path: string, options?: RequestInit) {
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Netværksfejl";
+    throw new Error(`Kunne ikke kontakte serveren: ${msg}`);
+  }
+
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.message || `API error ${res.status}`);
+    throw new Error((data as { message?: string }).message || `API fejl ${res.status}`);
   }
   if (res.status === 204) return null;
-  return res.json();
+
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`Uventet svar fra serveren`);
+  }
 }
