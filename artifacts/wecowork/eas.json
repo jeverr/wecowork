@@ -10,12 +10,12 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://REPLACE_WITH_DEPLOYED_DOMAIN/api"
+        "EXPO_PUBLIC_API_URL": "https://wecowork.replit.app/api"
       }
     },
     "production": {
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://REPLACE_WITH_DEPLOYED_DOMAIN/api"
+        "EXPO_PUBLIC_API_URL": "https://wecowork.replit.app/api"
       }
     }
   },
