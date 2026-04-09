@@ -10,12 +10,12 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://wecowork.replit.app/api"
+        "EXPO_PUBLIC_API_URL": "https://d3351efa-e691-47af-b6d4-765b2d9c0c41-00-2txhjlpm6k3zm.riker.replit.dev/api"
       }
     },
     "production": {
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://wecowork.replit.app/api"
+        "EXPO_PUBLIC_API_URL": "https://d3351efa-e691-47af-b6d4-765b2d9c0c41-00-2txhjlpm6k3zm.riker.replit.dev/api"
       }
     }
   },
