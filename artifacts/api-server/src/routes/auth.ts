@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { hashPassword, createToken } from "../lib/auth.js";
 import { authenticate, type AuthRequest } from "../middlewares/authenticate.js";
 
@@ -14,7 +14,7 @@ router.post("/login", async (req, res) => {
     return;
   }
 
-  const users = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+  const users = await db.select().from(usersTable).where(sql`LOWER(${usersTable.email}) = LOWER(${email})`).limit(1);
   if (users.length === 0 || users[0].passwordHash !== hashPassword(password)) {
     res.status(401).json({ error: "Unauthorized", message: "Invalid email or password" });
     return;
