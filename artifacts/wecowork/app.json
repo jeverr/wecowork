@@ -2,6 +2,7 @@
   "expo": {
     "name": "Wecowork",
     "slug": "wecowork",
+    "owner": "apexgrid",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -33,6 +34,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "7ad97717-ffc6-4559-bad7-cf3808bb3420"
+      }
     }
   }
 }
